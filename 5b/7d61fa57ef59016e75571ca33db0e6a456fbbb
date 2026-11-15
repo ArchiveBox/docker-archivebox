@@ -1,0 +1,14 @@
+README.md
+  h_923c208e183a7b 205-214
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "5b7d61fa57ef59016e75571ca33db0e6a456fbbb",
+  "prompts": {},
+  "humans": {
+    "h_923c208e183a7b": {
+      "author": "Nick Sweeting <git@sweeting.me>"
+    }
+  }
+}
