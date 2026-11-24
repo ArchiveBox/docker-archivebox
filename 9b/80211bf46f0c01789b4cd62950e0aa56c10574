@@ -1,0 +1,19 @@
+status/public/deployment.html
+  s_eb66152c2961fa::t_fefdf585118a79 10,102-107,112-113,217,231,250-251,278-282,421-430
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "9b80211bf46f0c01789b4cd62950e0aa56c10574",
+  "prompts": {},
+  "sessions": {
+    "s_eb66152c2961fa": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a20be3-42e6-7c10-b923-f7a5fb4d60c0",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Nick Sweeting <git@sweeting.me>"
+    }
+  }
+}
