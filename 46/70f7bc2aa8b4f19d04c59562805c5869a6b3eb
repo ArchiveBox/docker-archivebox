@@ -1,0 +1,41 @@
+status/collect.sh
+  s_eb66152c2961fa::t_7e7cdc1c9acb46 19
+  s_eb66152c2961fa::t_9b6a54db15391f 13,22,51
+  s_eb66152c2961fa::t_9262f12edf83c8 52-53
+status/public/builds.mjs
+  s_eb66152c2961fa::t_fae260b79e5eec 1-5,7-11,13-29,31-41,43-62,65-67,69-71,76,82,85-86,88,92-93,95-110,112-135,137
+  s_eb66152c2961fa::t_7e7cdc1c9acb46 30,42
+  s_eb66152c2961fa::t_e591a269e349b7 12,78-81
+  s_eb66152c2961fa::t_7289fddd6d614b 6,63-64,68,72-75,77,83-84,87,89-91,94,111,136
+status/nginx.conf
+  s_eb66152c2961fa::t_7289fddd6d614b 13-17
+status/public/deployment.html
+  s_eb66152c2961fa::t_e591a269e349b7 40-41,52,132,147-148,246
+  s_eb66152c2961fa::t_372168d12d3ee9 75-77,80,87-89,91,93,96-109,111-119,121-131,133-134,136-146,149-152,154,158-217,219-221,226-237,239-240,242-245,247-270,272-306,315-390,393-398
+  s_eb66152c2961fa::t_7e7cdc1c9acb46 32,94-95,238,271,307-314,399-401
+  s_eb66152c2961fa::t_82609ae62d08c7 7,9,14-19,25,28-31,33-39,42-51,53,57-59,67-68,218,222-225
+status/collect-builds.mjs
+  s_eb66152c2961fa::t_152692aff7a266 96,99,101,104-105
+  s_eb66152c2961fa::t_fae260b79e5eec 1-2,4-28,33-77,84-91,93-95,97-98,100,106-108,112-120
+  s_eb66152c2961fa::t_7e7cdc1c9acb46 92
+  s_eb66152c2961fa::t_7289fddd6d614b 3,30,78
+  s_eb66152c2961fa::t_635c088107780f 29,31-32,79-83,102-103,109-111
+status/README.md
+  s_eb66152c2961fa::t_7e7cdc1c9acb46 26-32,41
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "4670f7bc2aa8b4f19d04c59562805c5869a6b3eb",
+  "prompts": {},
+  "sessions": {
+    "s_eb66152c2961fa": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a20be3-42e6-7c10-b923-f7a5fb4d60c0",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Nick Sweeting <git@sweeting.me>"
+    }
+  }
+}
