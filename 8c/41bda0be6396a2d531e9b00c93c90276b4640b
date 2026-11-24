@@ -1,0 +1,20 @@
+status/public/deployment.html
+  s_55271d4b6e4f8d::t_d86350f508e90e 77,89
+  s_55271d4b6e4f8d::t_e82601707c3a7f 245,308,335-339,390-395,435,451,532-536,570,603-606
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "8c41bda0be6396a2d531e9b00c93c90276b4640b",
+  "prompts": {},
+  "sessions": {
+    "s_55271d4b6e4f8d": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a20714-61b0-7151-b14b-b9a2f252856b",
+        "model": "gpt-6-astra"
+      },
+      "human_author": "Nick Sweeting <git@sweeting.me>"
+    }
+  }
+}
