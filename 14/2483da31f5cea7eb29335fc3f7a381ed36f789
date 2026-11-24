@@ -1,0 +1,19 @@
+status/collect.sh
+  s_eb66152c2961fa::t_903d4ce7a00c47 27-28,51-53,55
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "142483da31f5cea7eb29335fc3f7a381ed36f789",
+  "prompts": {},
+  "sessions": {
+    "s_eb66152c2961fa": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a20be3-42e6-7c10-b923-f7a5fb4d60c0",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Nick Sweeting <git@sweeting.me>"
+    }
+  }
+}
