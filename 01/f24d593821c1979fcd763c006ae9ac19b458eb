@@ -1,0 +1,27 @@
+status/README.md
+  s_55271d4b6e4f8d::t_bc278911f677f7 29-33
+status/collect-watchtower.mjs
+  s_55271d4b6e4f8d::t_4ee7a39b36d3dd 12-18,26,40,45,66,69
+status/collect.sh
+  s_55271d4b6e4f8d::t_1da9a4c20f744c 15-16,80,83
+status/public/builds.mjs
+  s_55271d4b6e4f8d::t_8cae264ab3003e 58,67-68,131
+status/public/deployment.html
+  s_55271d4b6e4f8d::t_52005a11a4c9d6 499-500,502-503,512,514-536,602,618-639,641,647-648,651,723,816
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "01f24d593821c1979fcd763c006ae9ac19b458eb",
+  "prompts": {},
+  "sessions": {
+    "s_55271d4b6e4f8d": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a20714-61b0-7151-b14b-b9a2f252856b",
+        "model": "gpt-6-astra"
+      },
+      "human_author": "Nick Sweeting <git@sweeting.me>"
+    }
+  }
+}
