@@ -1,0 +1,18 @@
+status/collect-repos.mjs
+  h_923c208e183a7b 4,166-167
+status/public/builds.mjs
+  h_923c208e183a7b 198-213
+status/test-builds.mjs
+  h_923c208e183a7b 3,76-89
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "b5c1c3f7c5cb403c7ac5f0aed1e6b0fa2376af92",
+  "prompts": {},
+  "humans": {
+    "h_923c208e183a7b": {
+      "author": "Nick Sweeting <git@sweeting.me>"
+    }
+  }
+}
