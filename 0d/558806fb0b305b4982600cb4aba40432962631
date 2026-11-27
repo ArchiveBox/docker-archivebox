@@ -1,0 +1,18 @@
+status/public/builds.mjs
+  h_923c208e183a7b 97-106,109,133-151,171
+status/public/deployment.html
+  h_923c208e183a7b 850-857
+status/test-builds.mjs
+  h_923c208e183a7b 1-75
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "0d558806fb0b305b4982600cb4aba40432962631",
+  "prompts": {},
+  "humans": {
+    "h_923c208e183a7b": {
+      "author": "Nick Sweeting <git@sweeting.me>"
+    }
+  }
+}
