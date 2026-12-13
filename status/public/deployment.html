@@ -134,7 +134,7 @@ summary.job-count{display:list-item;cursor:pointer}
 <section><h2>Cabbage disk space</h2><p id="disk"></p><progress id="disk-bar" max="100"></progress><p class="muted">Root filesystem (/). The status check fails below 10 GiB or 10% available.</p></section>
 <p class="muted">Host metadata refreshes every minute; GitHub comparisons every 10 minutes and after a deployment. Revision comes from the running container's OCI image label. Monitoring is hosted on Cabbage, so a full host outage also takes this page offline.</p>
 <script type="module">
-import {currentBuilds, dockerBuild, earlyPublish, failed, github, jobStage, repo, requiredCI} from '/builds.mjs';
+import {currentBuilds, dockerBuild, earlyPublish, failed, github, jobStage, repo, requiredCI, requiredCIState} from '/builds.mjs';
 
 const icons = {
   commit: '<circle cx="7" cy="5" r="2"/><circle cx="7" cy="19" r="2"/><circle cx="17" cy="7" r="2"/><path d="M7 7v10m0-2c6 0 10-1 10-6"/>',
@@ -223,8 +223,7 @@ function timing(started, finished, average, wait) {
   }
   return times;
 }
-function repoRun(repoUrl, run, average) {
-  const state = run.conclusion || run.status;
+function repoRun(repoUrl, run, average, state = run.conclusion || run.status) {
   const [mark, status] = marks[state] || marks.unknown;
   const href = `${repoUrl}/actions/runs/${run.id}/attempts/${run.run_attempt}`;
   const jobs = run.failures || [];
@@ -295,7 +294,9 @@ function renderRepos(repos = []) {
       for (const run of runs) {
         // The deployment history measures the full CI lanes and excludes no-op pushes.
         const fullCI = item.name === 'ArchiveBox' && item.branch === 'dev' && run.event === 'push' && run.name === 'CI';
-        list.append(repoRun(url, run, fullCI ? archiveboxCI ?? run.avg : run.avg));
+        const state = item.name === 'ArchiveBox' && run.name === 'CI'
+          ? requiredCIState(run.conclusion || run.status, run.required_gate) : undefined;
+        list.append(repoRun(url, run, fullCI ? archiveboxCI ?? null : run.avg, state));
       }
       card.append(list);
     }
@@ -344,8 +345,7 @@ function buildNode(label, icon, stage, href, average, current, checkedAt, waits,
 }
 function ciStage(ci) {
   const gate = ci.jobs.find(job => job.name === requiredCI);
-  if (ci.state === 'success' && gate?.state === 'skipped') return {...ci, state: 'skipped'};
-  return {...ci, finished: ci.finished && (gate?.finished || ci.finished)};
+  return {...ci, state: requiredCIState(ci.state, gate), finished: ci.finished && (gate?.finished || ci.finished)};
 }
 function runningJobs(data) {
   // A job appears in both the repository cards and the deployment pipeline.
@@ -496,8 +496,9 @@ function stagesFor(tag, data) {
   const tested = ciStage(ci);
   if (tag === 'dev') {
     const release = data.release || {state: tested.state === 'skipped' || failed(ci.state) || ci.state === 'cancelled' ? 'skipped' : 'waiting'};
-    const complete = ci.state === 'success' && release.status === 'completed' && release.state === 'success';
-    const finalState = complete ? 'success' : failed(ci.state) ? ci.state : failed(release.state) ? release.state : 'waiting';
+    const complete = tested.state === 'success' && release.status === 'completed' && release.state === 'success';
+    const finalState = complete ? 'success' : failed(tested.state) || ['cancelled', 'skipped', 'unknown'].includes(tested.state)
+      ? tested.state : failed(release.state) ? release.state : 'waiting';
     return [start, ['CI', 'checks', tested, ciUrl, averages.dev ?? null],
       ['Release', 'publish', release, actionLink(release.id) || `${repo}/actions/workflows/release.yml?query=branch%3Adev`, averages.release ?? null],
       ['CI finished', 'checks', {state:finalState}, actionLink(release.id) || ciUrl]];
@@ -521,7 +522,8 @@ function buildETA(tag, stages, data, work) {
     if (latest.health === 'unhealthy') return 'Blocked';
     return latest.health_interval ? format(Math.max(0, latest.health_interval - elapsed(latest.started_at))) : `${prefix} —`;
   }
-  if (!isLive && data.ci.state === 'success' && data.release?.status === 'completed' &&
+  const tested = ciStage(data.ci);
+  if (!isLive && tested.state === 'success' && data.release?.status === 'completed' &&
       data.release.state === 'success') return 'All CI complete';
   const published = data.tags?.[tag]?.revision === data.ci.revision;
   let pending = isLive && published ? [] : stages.filter(([, icon]) => !['commit', 'registry', 'watchtower'].includes(icon));
@@ -530,7 +532,7 @@ function buildETA(tag, stages, data, work) {
     // publication is followed by the verified-release cascade, not completion.
     const release = data.release || {state:'waiting', jobs:[]};
     const names = ['candidate', 'Publish tested Python artifacts', 'Publish tested multiarch image', 'Cascade verified release / cascade'];
-    pending = [['CI', 'checks', data.ci, null, data.averages?.dev], ...names.map(name =>
+    pending = [['CI', 'checks', tested, null, data.averages?.dev], ...names.map(name =>
       [name, 'publish', jobStage(release.jobs, name, release), null, data.job_averages?.release?.[name]])];
     if (release.status === 'completed' && release.state === 'success') pending = pending.slice(0, 1);
   }

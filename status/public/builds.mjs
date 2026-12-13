@@ -5,6 +5,11 @@ export const earlyPublish = 'Publish early dev image';
 export const testedPublish = 'Publish tested multiarch image';
 export const requiredCI = 'All required CI lanes';
 
+export function requiredCIState(state, gate) {
+  // Version preparation can succeed without running the required jobs.
+  return state === 'success' ? gate?.state ?? 'unknown' : state;
+}
+
 export async function github(path, token) {
   const headers = {Accept: 'application/vnd.github+json'};
   if (token) headers.Authorization = `Bearer ${token}`;
@@ -151,7 +156,7 @@ export async function currentBuilds(previous = {}, token, includeMain = false) {
   const [ci, main] = await Promise.all([withJobs(run, previous.ci, true), currentMain(mainData)]);
 
   let release = null;
-  if (ci.state === 'success' && ci.jobs.find(job => job.name === requiredCI)?.state !== 'skipped') {
+  if (requiredCIState(ci.state, ci.jobs.find(job => job.name === requiredCI)) === 'success') {
     const prior = previous.ci?.id === ci.id && previous.ci.attempt === ci.attempt ? previous.release : null;
     if (prior?.status === 'completed' && prior.finished) {
       release = prior;

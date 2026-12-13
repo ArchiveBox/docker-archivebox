@@ -1,13 +1,13 @@
 import {execFile} from 'node:child_process';
 import {readFile} from 'node:fs/promises';
 import {promisify} from 'node:util';
-import {jobRecord, latestRuns} from './public/builds.mjs';
+import {jobRecord, latestRuns, requiredCI} from './public/builds.mjs';
 
 const exec = promisify(execFile);
 const names = [
   'ArchiveBox', 'abx-dl', 'abx-plugins', 'ios-archivebox', 'android-archivebox',
   'electron-archivebox', 'archivebox-browser-extension', 'archivebox-chat-bot',
-  'archivebox-js', 'abxpkg', 'abxbus',
+  'archivebox-js', 'abxpkg', 'abxbus', 'archivebox-proxy',
 ];
 const token = process.env.GH_TOKEN;
 const seed = process.argv[2] === '--seed';
@@ -54,10 +54,13 @@ async function workflowJobs(path, run, history) {
   const failures = [];
   const activeJobs = [];
   const cancelled = [];
+  let requiredGate = null;
   const attempt = `${path}/actions/runs/${run.id}/attempts/${run.run_attempt}/jobs?per_page=50`;
   // Large matrix responses have failed at 100 jobs per page. Keep page offsets fixed.
   for (let page = 1; ; page++) {
     const {jobs, total_count: total} = await github(`${attempt}&page=${page}`);
+    const gate = jobs.find(job => job.name === requiredCI);
+    if (gate) requiredGate = jobRecord(gate);
     // Reuse fetched job results to measure runner time, without another API pass.
     for (const job of jobs.filter(job => job.conclusion === 'success')) {
       const seconds = (Date.parse(job.completed_at) - Date.parse(job.started_at)) / 1000;
@@ -86,7 +89,7 @@ async function workflowJobs(path, run, history) {
       if (annotations.some(item => item.annotation_level === 'failure')) failures.push({id:job.id, name:job.name});
     }
   }
-  return {failures, jobs:activeJobs};
+  return {failures, jobs:activeJobs, requiredGate};
 }
 
 async function seedRuns(path, branch, head, recent, previous, history) {
@@ -182,13 +185,17 @@ async function collect(name, previous = {}) {
     const cached = prior.find(item => runKey(item) === runKey(run));
     let jobs = active(run) ? cached?.jobs : [];
     let jobs_checked_at = cached?.jobs_checked_at;
+    const needsGate = name === 'ArchiveBox' && run.name === 'CI';
+    let required_gate = cached?.required_gate;
     let jobsUnavailable, jobsError;
     const jobHistory = job_history[run.workflow_id] ||= {};
     if (active(run) || (bad.has(run.conclusion) && !failures?.length) ||
-        (run.conclusion === 'success' && (!cached?.jobs_checked_at || cached.status !== 'completed'))) {
+        (run.conclusion === 'success' &&
+          (!cached?.jobs_checked_at || cached.status !== 'completed' || (needsGate && required_gate === undefined)))) {
       try {
         const result = await workflowJobs(path, run, jobHistory);
         failures = result.failures;
+        if (needsGate) required_gate = result.requiredGate;
         jobs = active(run) ? result.jobs : [];
         jobs_checked_at = Math.floor(Date.now() / 1000);
       } catch (error) {
@@ -206,7 +213,7 @@ async function collect(name, previous = {}) {
       status:active(run) && jobs?.some(job => job.state === 'in_progress') ? 'in_progress' : run.status,
       conclusion:run.conclusion,
       run_started_at:run.run_started_at, created_at:run.created_at, updated_at:run.updated_at,
-      avg, failures, jobs, jobs_checked_at, jobsUnavailable, jobsError,
+      avg, failures, jobs, jobs_checked_at, jobsUnavailable, jobsError, required_gate,
       job_averages: Object.fromEntries(Object.entries(jobHistory).map(([name, samples]) => {
         const values = Object.values(samples);
         return [name, {seconds:Math.round(values.reduce((sum, s) => sum + s, 0) / values.length), count:values.length}];

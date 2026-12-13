@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {currentBuilds, latestRuns, requiredCI} from './public/builds.mjs';
+import {currentBuilds, latestRuns, requiredCI, requiredCIState} from './public/builds.mjs';
 
 const at = '2026-11-27T00:00:00Z';
 const run = (id, head_sha, event, conclusion = 'success') => ({
@@ -86,4 +86,13 @@ test('deduplicates legacy scheduled statuses without hiding current failures or 
   const stillRunning = {...scheduled(4, 1, 'dev'), status: 'in_progress', conclusion: null};
   assert.deepEqual(latestRuns([legacyFailure, oldSuccess, latestFailure, stillRunning, recovered, legacyOnly], 'dev'),
     [latestFailure, recovered, stillRunning, legacyOnly]);
+});
+
+
+test('a successful workflow wrapper does not prove the required jobs ran', () => {
+  assert.equal(requiredCIState('success', {state:'success'}), 'success');
+  assert.equal(requiredCIState('success', {state:'skipped'}), 'skipped');
+  assert.equal(requiredCIState('success', undefined), 'unknown');
+  assert.equal(requiredCIState('failure', {state:'success'}), 'failure');
+  assert.equal(requiredCIState('queued', undefined), 'queued');
 });
