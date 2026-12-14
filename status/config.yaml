@@ -68,7 +68,8 @@ endpoints:
     ui:
       hide-url: true
       resolve-successful-conditions: true
-    conditions: ["[STATUS] == 200", "[BODY].disk.available_gib > 10", "[BODY].disk.free_percent > 10"]
+    # Gatus truncates fractional operands. Check raw bytes and the exact free-space ratio.
+    conditions: ["[STATUS] == 200", "[BODY].disk.available_bytes > 10737418240", "[BODY].disk.free_percent_above_10 == true"]
   - name: Zulip
     group: Services
     url: https://zulip.archivebox.io/
