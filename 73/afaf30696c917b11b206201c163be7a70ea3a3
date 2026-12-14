@@ -1,0 +1,16 @@
+status/collect.sh
+  h_923c208e183a7b 85-87
+status/config.yaml
+  h_923c208e183a7b 71-72
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "73afaf30696c917b11b206201c163be7a70ea3a3",
+  "prompts": {},
+  "humans": {
+    "h_923c208e183a7b": {
+      "author": "Nick Sweeting <git@sweeting.me>"
+    }
+  }
+}
