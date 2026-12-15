@@ -1,0 +1,66 @@
+services:
+    archivebox:
+        image: archivebox/archivebox:dev
+        restart: unless-stopped
+        stop_grace_period: 40s
+        shm_size: 1gb
+        ulimits:
+            nofile: 8192  # concurrent replay files, SQLite connections, and capture hooks
+        volumes:
+            - ./data:/data
+            # Optional rclone storage. Enable the volumes block below too.
+            # - archive:/data/archive
+        environment:
+            BASE_URL: https://example.org
+            SERVER_SECURITY_MODE: safe-subdomains-fullreplay
+            PERMISSIONS: public
+            PUBLIC_ADD_VIEW: "False"
+
+    argo:
+        image: cloudflare/cloudflared
+        # Keep cloudflared from using its log format as the tunnel export format.
+        command: >-
+            tunnel --output= --no-autoupdate --loglevel info --retries 15 --protocol http2
+            --overwrite-dns --hostname *.example.org --url http://archivebox:5797
+            --name archivebox.example.org
+        volumes:
+            - ./etc/cloudflared:/etc/cloudflared
+        cpus: 4
+        mem_limit: 2048m
+        restart: always
+
+    archivebox-chat-bot:
+        profiles: [chatbot, chatbot-public]
+        image: archivebox/archivebox-chat-bot:latest
+        restart: unless-stopped
+        # Set the console password locally before publishing a webhook endpoint.
+        ports:
+            - "127.0.0.1:5798:5798"
+        volumes:
+            - ./archivebox-chat-bot:/data
+
+    argo-chatbot:
+        profiles: [chatbot-public]
+        image: cloudflare/cloudflared
+        depends_on:
+            archivebox-chat-bot:
+                condition: service_healthy
+        command: >-
+            tunnel --output= --no-autoupdate --loglevel info --retries 15 --protocol http2
+            --overwrite-dns --hostname chatbot.example.org --url http://archivebox-chat-bot:5798
+            --name chatbot.example.org
+        volumes:
+            - ./etc/cloudflared:/etc/cloudflared
+        restart: always
+
+# Optional rclone storage for captures. Keep SQLite and browser profiles local.
+# volumes:
+#     archive:
+#         driver: rclone
+#         driver_opts:
+#             remote: "archivebox-s3:data/archive"
+#             allow_other: "true"
+#             vfs_cache_mode: full
+#             vfs_links: "true"
+#             uid: "911"
+#             gid: "911"
