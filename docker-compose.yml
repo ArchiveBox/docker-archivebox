@@ -20,6 +20,8 @@ services:
             - tmp:/tmp/archivebox
         pids_limit: 2048
         shm_size: "1gb"
+        ulimits:
+            nofile: 8192  # concurrent replay files, SQLite connections, and capture hooks
         environment:
             - PUID                              # optional numeric UID; defaults to collection owner or 911
             - PGID                              # optional numeric GID; defaults to collection group or 911

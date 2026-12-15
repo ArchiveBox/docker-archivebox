@@ -37,7 +37,7 @@ Without Compose:
 ```bash
 mkdir -p ~/archivebox/data && cd ~/archivebox
 docker run -d --name archivebox --restart unless-stopped \
-    --pids-limit 2048 --shm-size 1g \
+    --pids-limit 2048 --shm-size 1g --ulimit nofile=8192:8192 \
     -p 5797:5797 -v "$PWD/data:/data" \
     archivebox/archivebox:latest
 docker exec -it archivebox archivebox status
