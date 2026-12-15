@@ -1,0 +1,21 @@
+README.md
+  s_557010352b5004::t_fca67782923537 6,60-62,64-65
+docker-compose.yml
+  s_557010352b5004::t_b9b2f7eedc37f1 65
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "83f3f8321d05366711a9f96e59cf6e1e6055d538",
+  "prompts": {},
+  "sessions": {
+    "s_557010352b5004": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a272de-befb-7641-b94a-9064172da766",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Nick Sweeting <git@sweeting.me>"
+    }
+  }
+}
