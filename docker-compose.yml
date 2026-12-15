@@ -62,8 +62,6 @@ services:
     #     ports:
     #         - "127.0.0.1:8080:8080"
 
-# Optional remote archive storage: see README.md for host-mounted S3/B2/R2,
-# NFS/SMB, or the Rclone Docker volume plugin. Mount only /data/archive remotely;
-# keep SQLite, personas, logs, and the Sonic index on local storage.
+# Remote storage: https://github.com/ArchiveBox/ArchiveBox/wiki/Production-Setup#rclone
 volumes:
     tmp:

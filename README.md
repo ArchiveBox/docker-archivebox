@@ -3,7 +3,7 @@
 Deployment examples for the stable [ArchiveBox](https://github.com/ArchiveBox/ArchiveBox) `latest` image. The image includes the web server, crawl orchestrator, Sonic, and extraction dependencies. One server container manages each collection, including scheduled crawls and jobs submitted through the UI/API.
 
 - [Docker Compose](docker-compose.yml) — recommended single-host deployment
-- [Production Setup](https://github.com/ArchiveBox/ArchiveBox/wiki/Production-Setup) — [Docker Compose](production/docker-compose.yml) with Cloudflare Tunnel, optional ArchiveBox Chat Bot and rclone storage
+- [Production Setup](https://github.com/ArchiveBox/ArchiveBox/wiki/Production-Setup) — HTTPS, Chat Bot, remote storage, automatic updates, and disk space monitoring
 - [Kubernetes](archivebox.yml) — single-replica example
 - [Image Dockerfile](https://github.com/ArchiveBox/ArchiveBox/blob/main/Dockerfile) and [upstream Compose](https://github.com/ArchiveBox/ArchiveBox/blob/main/docker-compose.yml)
 - [Docker documentation](https://github.com/ArchiveBox/ArchiveBox/wiki/Docker), [configuration](https://github.com/ArchiveBox/ArchiveBox/wiki/Configuration), and [releases](https://github.com/ArchiveBox/ArchiveBox/releases)
@@ -46,58 +46,6 @@ docker exec -it archivebox archivebox status
 
 ## Persistent data and configuration
 
-### Automatically follow the dev image on Linux
-
-For a test deployment in `/opt/archivebox` using `archivebox/archivebox:dev`, install
-the [systemd service](systemd/archivebox-dev-image.service) and
-[timer](systemd/archivebox-dev-image.timer) in `/etc/systemd/system/`, then run:
-
-```bash
-sudo systemctl daemon-reload
-sudo systemctl enable --now archivebox-dev-image.timer
-```
-
-The timer checks every two minutes, preserves Compose overrides, and recreates
-only the ArchiveBox service when its image changes. Before pulling and after
-recreating, it removes only dangling images labeled with ArchiveBox's canonical
-source URL; tagged images and images referenced by containers are retained. It
-then waits for the container's healthcheck. Inspect failures with
-`journalctl -u archivebox-dev-image.service`. Adjust the service's
-`WorkingDirectory` for a different deployment location. Use this for deployments
-intended to track development builds automatically.
-
-### Pause a small host before disk exhaustion
-
-The optional host disk guard stops the ArchiveBox container below **2 GiB** free
-on any monitored filesystem and resumes it at **2.1 GiB**. It records the exact
-container and its restart policy, disables Docker automatic restarts while
-paused (including after a reboot), and never starts an unrelated or manually
-stopped container. It cancels an active image updater when the reserve is crossed;
-updates require 2.1 GiB both before pulling and before recreating the container.
-
-Install from this checkout on the Docker host:
-
-```bash
-sudo install -m 755 bin/archivebox-disk-guard /usr/local/sbin/archivebox-disk-guard
-sudo install -m 644 systemd/archivebox-disk-guard.{service,timer} /etc/systemd/system/
-sudo mkdir -p /etc/systemd/system/archivebox-dev-image.service.d
-sudo install -m 644 systemd/archivebox-dev-image-disk-guard.conf /etc/systemd/system/archivebox-dev-image.service.d/disk-guard.conf
-sudo systemctl daemon-reload
-sudo systemctl enable --now archivebox-disk-guard.timer
-sudo systemctl start archivebox-disk-guard.service
-```
-
-The five-second check monitors `/`, `/var/lib/docker`, and
-`/opt/archivebox/data`, plus `/var/lib/containerd` when present. Set
-`DEPLOYMENT_DIR` and a space-separated `DISK_PATHS` in
-`/etc/default/archivebox-disk-guard` when these paths differ. The guard stores its
-pause record under `/var/lib/archivebox-disk-guard`. Inspect transitions with
-`journalctl -u archivebox-disk-guard.service`; it gracefully stops the whole
-ArchiveBox container, so the web UI also becomes unavailable while paused.
-Other host services remain running. Sampling and the 60-second graceful shutdown
-cannot guarantee a reserve against a sudden large write or unrelated writers.
-The guard stops writes; it does not delete data to make space.
-
 The single `./data:/data` bind mount includes:
 
 | Path | Contents |
@@ -109,11 +57,12 @@ The single `./data:/data` bind mount includes:
 | `data/sonic/` | Local Sonic search index and generated configuration |
 | `data/logs/` | Application and worker logs |
 
-Personas always live under `data/personas`; no separate profile volume is needed. `/tmp/archivebox` is runtime state, not a backup of your collection. Keep the database, personas, logs, and search index on reliable local storage. Only `data/archive` may be mounted remotely.
+The entrypoint uses the collection owner's numeric UID/GID, falling back to 911.
+Set `PUID` and `PGID` if the filesystem requires specific IDs.
+For remote storage, follow [Production Setup](https://github.com/ArchiveBox/ArchiveBox/wiki/Production-Setup#rclone).
 
-The entrypoint uses the collection owner's numeric UID/GID, falling back to 911. Set `PUID` and `PGID` when the mounted filesystem requires specific IDs, and make both local data and remote archive storage writable by those IDs.
-
-Use the admin Personas UI or `ArchiveBox.conf` for capture configuration. Environment settings override collection configuration; `PUBLIC_ADD_VIEW=False` keeps anonymous submission disabled. Configure access and sharing through the setup wizard rather than copying old wildcard host/CSRF settings. For HTTPS, place your preferred reverse proxy in front of port 5797 and set the externally reachable `BASE_URL`.
+Use the admin Personas UI or `ArchiveBox.conf` for capture configuration.
+Environment variables override the collection configuration.
 
 ## Scheduling and search
 
@@ -131,87 +80,6 @@ To rebuild indexes from existing saved content:
 ```bash
 docker compose exec archivebox archivebox update --index-only
 ```
-
-## S3, B2, R2, and other remote archive storage
-
-Mount remote storage at **`/data/archive` only**. SQLite and browser profiles must remain local. The snapshot tree contains `users/<user>/snapshots/...` plus legacy timestamp symlinks: Rclone mounts need `--vfs-links`, and file transfers need `--links` to preserve those links.
-
-### Host-mounted storage
-
-On a Linux Docker host, configure a remote with `rclone config`, install FUSE, and enable `user_allow_other` in `/etc/fuse.conf`. For example, mount an S3 remote named `archivebox-s3` at an existing, empty host directory:
-
-```bash
-mkdir -p /mnt/archivebox-archive
-rclone mount archivebox-s3:BUCKET/archive /mnt/archivebox-archive \
-    --allow-other --uid 911 --gid 911 \
-    --vfs-cache-mode full --vfs-links
-```
-
-Run this under a service manager with a persistent local VFS cache; match UID/GID to your collection. Start the mount before ArchiveBox and verify it is mounted after host restarts. Docker Desktop runs its daemon in a VM, so a host FUSE mount is not automatically equivalent to a Linux Docker-host mount.
-
-For systemd, use `Type=notify` so rclone signals readiness only after its VFS cache
-has loaded. Install [rclone-mount-readiness.conf](systemd/rclone-mount-readiness.conf)
-as `/etc/systemd/system/YOUR-MOUNT.service.d/readiness.conf`, then run
-`systemctl daemon-reload`. Large caches can take longer than systemd's default
-90-second startup deadline to scan; repeatedly killing that scan prevents the
-mount from ever becoming ready. This drop-in lets the scan finish without a fixed
-startup deadline. Keep the ArchiveBox service ordered after and dependent on the
-mount, and keep its mountpoint check; never start captures on the empty directory
-underneath an unready mount. Inspect startup with `journalctl -u YOUR-MOUNT.service`.
-
-Add this entry alongside the existing `/data` and `/tmp/archivebox` volumes:
-
-```yaml
-            - type: bind
-              source: /mnt/archivebox-archive
-              target: /data/archive
-              bind:
-                  create_host_path: false
-```
-
-`create_host_path: false` catches a missing directory; it does not detect an unmounted filesystem. Stop ArchiveBox if the mount fails, and recreate its container after remounting. The same nested bind-mount layout works for host-mounted NFS/SMB storage.
-
-See [Rclone mount/cache options](https://rclone.org/commands/rclone_mount/) and [ArchiveBox storage setup](https://github.com/ArchiveBox/ArchiveBox/wiki/Setting-up-Storage) for provider configuration and service setup.
-
-### Rclone Docker volume plugin
-
-Alternatively, on Linux Docker Engine, install the [Rclone volume plugin](https://rclone.org/docker/) for your architecture (`amd64` or `arm64`). Install FUSE on the Docker host and place your provider credentials in its protected config file:
-
-```bash
-sudo mkdir -p /var/lib/docker-plugins/rclone/config /var/lib/docker-plugins/rclone/cache
-sudo install -m 600 ~/.config/rclone/rclone.conf /var/lib/docker-plugins/rclone/config/rclone.conf
-docker plugin install rclone/docker-volume-rclone:amd64 --grant-all-permissions --alias rclone
-```
-
-Add `- archive:/data/archive` to `services.archivebox.volumes`, and add `archive` alongside the existing `tmp` entry in the top-level `volumes` mapping:
-
-```yaml
-volumes:
-    tmp:
-    archive:
-        driver: rclone
-        driver_opts:
-            remote: 'archivebox-s3:BUCKET/archive'
-            allow_other: 'true'
-            vfs_cache_mode: full
-            vfs_links: 'true'
-            uid: '911'
-            gid: '911'
-```
-
-Use a plugin version that supports `vfs_links`. This is a storage mount; S3 credentials are configured in Rclone, not passed as an ArchiveBox upload backend.
-
-For existing archives, stop writers, back up the collection, copy payloads with `rclone copy --links`, and verify with `rclone check --links` before switching mounts. Keep the original payloads until captures, replay, search, and restart behavior work against the new mount. Mounting an empty bucket over an existing archive hides the local files; it does not migrate them.
-
-### Updating external dependencies
-
-Rclone and any optional Watchtower service are managed separately: updating the
-ArchiveBox image does not update a host Rclone binary, Docker volume plugin, or
-Watchtower image. Choose a published release containing the fix you need; a
-source branch is not a released artifact. Before a [plugin upgrade](https://docs.docker.com/reference/cli/docker/plugin/upgrade/),
-stop writers and finish pending uploads before stopping all volume consumers.
-Preserve the config and VFS cache, and verify the remote mount before restarting
-ArchiveBox. The standard Compose deployment requires neither Rclone nor Watchtower.
 
 ## Optional browser access
 
