@@ -5,7 +5,11 @@ services:
         stop_grace_period: 40s
         shm_size: 1gb
         ulimits:
-            nofile: 8192  # concurrent replay files, SQLite connections, and capture hooks
+            nofile:
+                soft: 8192  # concurrent replay files, SQLite connections, and capture hooks
+                hard: 524288
+        labels:
+            com.centurylinklabs.watchtower.scope: "${COMPOSE_PROJECT_NAME}"
         volumes:
             - ./data:/data
             # Optional rclone storage. Enable the volumes block below too.
@@ -15,6 +19,19 @@ services:
             SERVER_SECURITY_MODE: safe-subdomains-fullreplay
             PERMISSIONS: public
             PUBLIC_ADD_VIEW: "False"
+
+    # Opt in with COMPOSE_PROFILES=watchtower in .env. The socket grants control of Docker.
+    watchtower:
+        profiles: [watchtower]
+        image: nickfedor/watchtower:1.23.2
+        restart: unless-stopped
+        # Limit updates to this project's ArchiveBox server, including on shared hosts.
+        command: --scope ${COMPOSE_PROJECT_NAME} --cleanup --interval 120 --stop-timeout 40s
+        labels:
+            com.centurylinklabs.watchtower.scope: "${COMPOSE_PROJECT_NAME}"
+            com.centurylinklabs.watchtower.enable: "false"
+        volumes:
+            - /var/run/docker.sock:/var/run/docker.sock
 
     argo:
         image: cloudflare/cloudflared
@@ -60,7 +77,14 @@ services:
 #         driver_opts:
 #             remote: "archivebox-s3:data/archive"
 #             allow_other: "true"
+#             dir_cache_time: 1h
 #             vfs_cache_mode: full
+#             # Leave space for SQLite and Docker when the cache shares their disk.
+#             vfs_cache_max_size: 32G
+#             vfs_cache_min_free_space: 20G
+#             vfs_cache_max_age: 168h
+#             vfs_read_chunk_size: 8M
+#             vfs_read_chunk_size_limit: 64M
 #             vfs_links: "true"
 #             uid: "911"
 #             gid: "911"
