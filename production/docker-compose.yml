@@ -77,7 +77,7 @@ services:
 #         driver_opts:
 #             remote: "archivebox-s3:data/archive"
 #             allow_other: "true"
-#             dir_cache_time: 1h
+#             dir_cache_time: 10m
 #             vfs_cache_mode: full
 #             # Leave space for SQLite and Docker when the cache shares their disk.
 #             vfs_cache_max_size: 32G
