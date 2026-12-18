@@ -59,7 +59,7 @@ The single `./data:/data` bind mount includes:
 
 The entrypoint uses the collection owner's numeric UID/GID, falling back to 911.
 Set `PUID` and `PGID` if the filesystem requires specific IDs.
-For remote storage, open [Tools → Storage setup](https://github.com/ArchiveBox/ArchiveBox/wiki/Setting-Up-Storage) and restart ArchiveBox after saving the connection.
+For remote storage, open [Admin → Machine → Storage setup](https://github.com/ArchiveBox/ArchiveBox/wiki/Setting-Up-Storage) and restart ArchiveBox after saving the connection.
 
 Use the admin Personas UI or `ArchiveBox.conf` for capture configuration.
 Environment variables override the collection configuration.
