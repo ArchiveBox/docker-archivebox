@@ -12,8 +12,6 @@ services:
             com.centurylinklabs.watchtower.scope: "${COMPOSE_PROJECT_NAME}"
         volumes:
             - ./data:/data
-            # Optional rclone storage. Enable the volumes block below too.
-            # - archive:/data/archive
         environment:
             BASE_URL: https://example.org
             SERVER_SECURITY_MODE: safe-subdomains-fullreplay
@@ -69,22 +67,3 @@ services:
         volumes:
             - ./etc/cloudflared:/etc/cloudflared
         restart: always
-
-# Optional rclone storage for captures. Keep SQLite and browser profiles local.
-# volumes:
-#     archive:
-#         driver: rclone
-#         driver_opts:
-#             remote: "archivebox-s3:data/archive"
-#             allow_other: "true"
-#             dir_cache_time: 10m
-#             vfs_cache_mode: full
-#             # Leave space for SQLite and Docker when the cache shares their disk.
-#             vfs_cache_max_size: 32G
-#             vfs_cache_min_free_space: 20G
-#             vfs_cache_max_age: 168h
-#             vfs_read_chunk_size: 8M
-#             vfs_read_chunk_size_limit: 64M
-#             vfs_links: "true"
-#             uid: "911"
-#             gid: "911"
