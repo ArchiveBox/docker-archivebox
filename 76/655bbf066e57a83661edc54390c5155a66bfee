@@ -1,0 +1,21 @@
+docker-compose.nvidia.yml
+  s_3edee46b0f31d6::t_8c572be53ff2f9 14-18,20-22
+nvidia_icd.json
+  s_3edee46b0f31d6::t_0ae266b44cf184 1
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "76655bbf066e57a83661edc54390c5155a66bfee",
+  "prompts": {},
+  "sessions": {
+    "s_3edee46b0f31d6": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28380-f9c0-78b0-892c-7fe6b1158a07",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Nick Sweeting <git@sweeting.me>"
+    }
+  }
+}
