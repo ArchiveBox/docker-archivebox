@@ -3,7 +3,7 @@
 Deployment examples for the stable [ArchiveBox](https://github.com/ArchiveBox/ArchiveBox) `latest` image. The image includes the web server, crawl orchestrator, Sonic, and extraction dependencies. One server container manages each collection, including scheduled crawls and jobs submitted through the UI/API.
 
 - [Docker Compose](docker-compose.yml) — recommended single-host deployment
-- [Production Setup](https://github.com/ArchiveBox/ArchiveBox/wiki/Production-Setup) — HTTPS, Chat Bot, remote storage, automatic updates, and disk space monitoring
+- [Production Setup](https://github.com/ArchiveBox/ArchiveBox/wiki/Production-Setup) — [docker-compose.cluster.yml](docker-compose.cluster.yml) with HTTPS, Chat Bot, remote storage, automatic updates, and disk space monitoring
 - [Kubernetes](archivebox.yml) — single-replica example
 - [Image Dockerfile](https://github.com/ArchiveBox/ArchiveBox/blob/main/Dockerfile) and [upstream Compose](https://github.com/ArchiveBox/ArchiveBox/blob/main/docker-compose.yml)
 - [Docker documentation](https://github.com/ArchiveBox/ArchiveBox/wiki/Docker), [configuration](https://github.com/ArchiveBox/ArchiveBox/wiki/Configuration), and [releases](https://github.com/ArchiveBox/ArchiveBox/releases)
