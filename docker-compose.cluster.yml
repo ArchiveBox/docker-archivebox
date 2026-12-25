@@ -28,6 +28,17 @@ services:
             # libpq tries the next host when this one is a standby.
             PGTARGETSESSIONATTRS: read-write
             PGSSLMODE:
+            # Optional S3-compatible storage (including Backblaze B2). Leave
+            # the provider unset to use the collection's saved connection.
+            ARCHIVEBOX_STORAGE_PROVIDER:
+            ARCHIVEBOX_STORAGE_BUCKET_NAME:
+            ARCHIVEBOX_STORAGE_ENDPOINT_URL:
+            ARCHIVEBOX_STORAGE_REGION_NAME:
+            ARCHIVEBOX_STORAGE_LOCATION:
+            ARCHIVEBOX_STORAGE_ACCESS_KEY:
+            ARCHIVEBOX_STORAGE_SECRET_KEY:
+            ARCHIVEBOX_STORAGE_UPLOAD:
+            ARCHIVEBOX_STORAGE_CACHE_MAX_BYTES:
 
     # Opt in with COMPOSE_PROFILES=watchtower in .env. The socket grants control of Docker.
     watchtower:
