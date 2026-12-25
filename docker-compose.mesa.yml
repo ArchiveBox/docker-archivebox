@@ -1,0 +1,13 @@
+# Add -f docker-compose.mesa.yml for Debian 13 amd64 Mesa drivers. Select the
+# render node and its numeric group with stat -c '%n %g' /dev/dri/renderD*.
+# MESA_ROOT can point to extracted mesa-vulkan-drivers, libllvm19 and libz3-4.
+services:
+    archivebox:
+        devices:
+            - "${RENDER_DEVICE:-/dev/dri/renderD128}:${RENDER_DEVICE:-/dev/dri/renderD128}:rw"
+        group_add: ["${RENDER_GID:?Set RENDER_GID to the device group ID}"]
+        volumes:
+            - ${MESA_ROOT:-}/usr/lib/x86_64-linux-gnu/libvulkan_${MESA_DRIVER:-radeon}.so:/usr/lib/x86_64-linux-gnu/libvulkan_${MESA_DRIVER:-radeon}.so:ro
+            - ${MESA_ROOT:-}/usr/lib/x86_64-linux-gnu/libLLVM.so.19.1:/usr/lib/x86_64-linux-gnu/libLLVM.so.19.1:ro
+            - ${MESA_ROOT:-}/usr/lib/x86_64-linux-gnu/libz3.so.4:/usr/lib/x86_64-linux-gnu/libz3.so.4:ro
+            - ${MESA_ROOT:-}/usr/share/vulkan/icd.d/${MESA_DRIVER:-radeon}_icd.json:/etc/vulkan/icd.d/${MESA_DRIVER:-radeon}_icd.json:ro

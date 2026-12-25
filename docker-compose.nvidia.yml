@@ -1,0 +1,22 @@
+# Add -f docker-compose.nvidia.yml after the normal Compose file on NVIDIA hosts.
+# The NVIDIA Container Toolkit supplies the matching graphics libraries.
+services:
+    archivebox:
+        deploy:
+            resources:
+                reservations:
+                    devices:
+                        - driver: nvidia
+                          device_ids: ["${NVIDIA_GPU_ID:-0}"]
+                          capabilities: [gpu]
+        environment:
+            NVIDIA_DRIVER_CAPABILITIES: graphics,utility,compute
+        # Headless hosts can have the NVIDIA libraries without a Vulkan manifest.
+        configs:
+            - source: nvidia_icd
+              target: /etc/vulkan/icd.d/archivebox-nvidia.json
+
+configs:
+    nvidia_icd:
+        content: |
+            {"file_format_version":"1.0.0","ICD":{"library_path":"libEGL_nvidia.so.0","api_version":"1.3.0"}}
