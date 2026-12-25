@@ -1,0 +1,21 @@
+docker-compose.mesa.yml
+  s_3edee46b0f31d6::t_502c7a29d5f6b5 1-13
+docker-compose.nvidia.yml
+  s_3edee46b0f31d6::t_0e024bfdf7bb9b 1-22
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "2b14be6e8ddcb685614fc7d71699d9b4bc6eda8c",
+  "prompts": {},
+  "sessions": {
+    "s_3edee46b0f31d6": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28380-f9c0-78b0-892c-7fe6b1158a07",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Nick Sweeting <git@sweeting.me>"
+    }
+  }
+}
