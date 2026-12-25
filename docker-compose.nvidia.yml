@@ -11,12 +11,12 @@ services:
                           capabilities: [gpu]
         environment:
             NVIDIA_DRIVER_CAPABILITIES: graphics,utility,compute
-        # Headless hosts can have the NVIDIA libraries without a Vulkan manifest.
-        configs:
-            - source: nvidia_icd
+        # Watchtower recreates containers without the files Compose injects
+        # from inline configs. Keep the Vulkan driver manifest mounted.
+        volumes:
+            - type: bind
+              source: ${NVIDIA_ICD_PATH:-./nvidia_icd.json}
               target: /etc/vulkan/icd.d/archivebox-nvidia.json
-
-configs:
-    nvidia_icd:
-        content: |
-            {"file_format_version":"1.0.0","ICD":{"library_path":"libEGL_nvidia.so.0","api_version":"1.3.0"}}
+              read_only: true
+              bind:
+                  create_host_path: false
