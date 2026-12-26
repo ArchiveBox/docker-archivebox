@@ -2,8 +2,8 @@ import {execFileSync, spawn} from 'node:child_process';
 import {readFileSync, renameSync, writeFileSync} from 'node:fs';
 import {createInterface} from 'node:readline';
 
-const target = 'archiveboxdemo-archivebox-1';
-const watchtower = 'archiveboxdemo-watchtower-1';
+const target = 'archivebox-node-archivebox-1';
+const watchtower = 'archivebox-node-watchtower-1';
 const cachePath = 'data/watchtower.json';
 const publicPath = 'public/watchtower.json';
 const container = execFileSync('docker', ['inspect', '--format', '{{.Id}}', watchtower],

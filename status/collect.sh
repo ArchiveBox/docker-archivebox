@@ -8,7 +8,7 @@ source .env
 export GH_TOKEN
 mkdir -p public data
 now=$(date +%s)
-container=archiveboxdemo-archivebox-1
+container=archivebox-node-archivebox-1
 deployed=$(docker inspect "$container" --format '{{index .Config.Labels "org.opencontainers.image.revision"}}')
 [[ "$deployed" =~ ^[0-9a-f]{40}$ ]]
 version=$(docker inspect "$container" --format '{{index .Config.Labels "org.opencontainers.image.version"}}')
@@ -50,6 +50,39 @@ if (( now - repos_cached >= repos_interval )); then
     repos_pid=$!
 fi
 
+# The two public nodes have independent updaters. Their private readiness
+# endpoints check both ArchiveBox and its tunnel, but only the public response
+# identifies which revision actually served the request. Never infer either
+# revision from the registry or from the local standby container.
+nodes=$(jq -n --arg deployed "$deployed" --arg version "$version" --arg health "$health" --argjson now "$now" \
+    '{lime:{},lemon:{},cabbage:{deployed:$deployed,version:$version,health:$health,observed_at:$now}}')
+for host in lime lemon; do
+    state=unknown
+    if code=$(curl -sS --max-time 3 -o /dev/null -w '%{http_code}' "http://$host:5799/health/"); then
+        if [[ $code == 200 ]]; then state=healthy; else state=unhealthy; fi
+    fi
+    # Load balancing may miss a node in one collection. Keep its timestamp so
+    # the page can distinguish a recent observation from stale information.
+    previous='{}'
+    if [[ -f public/deployment.json ]]; then
+        previous=$(jq -c --arg host "$host" '.nodes[$host] // {}' public/deployment.json)
+    fi
+    nodes=$(jq --arg host "$host" --arg state "$state" --argjson prev "$previous" '.[$host]=$prev+{health:$state}' <<< "$nodes")
+done
+headers=$(mktemp)
+trap 'rm -f "$headers"' EXIT
+for attempt in {1..6}; do
+    page=$(curl -fsS --compressed --max-time 4 -D "$headers" https://web.archivebox.io/public/) || break
+    host=$(awk 'tolower($1)=="x-archivebox-node:" {gsub(/\r/,"",$2); print $2}' "$headers")
+    [[ $host == lime || $host == lemon ]] || continue
+    sha=$(sed -nE 's|.*github.com/ArchiveBox/ArchiveBox/commit/([0-9a-f]{40})".*|\1|p' <<< "$page" | head -1)
+    release=$(sed -nE 's|.*github.com/ArchiveBox/ArchiveBox/releases/tag/v([0-9.rc]+)".*|\1|p' <<< "$page" | head -1)
+    [[ $sha =~ ^[0-9a-f]{40}$ && -n $release ]] || continue
+    nodes=$(jq --arg host "$host" --arg sha "$sha" --arg release "$release" --argjson now "$now" \
+        '.[$host]+={deployed:$sha,version:$release,observed_at:$now}' <<< "$nodes")
+    if jq -e --argjson now "$now" '.lime.observed_at==$now and .lemon.observed_at==$now' <<< "$nodes" >/dev/null; then break; fi
+done
+
 branches='{}'
 if [[ -f data/branches.json ]]; then branches=$(cat data/branches.json); fi
 cached=$(jq -r '.checked_at // 0' <<< "$branches")
@@ -78,9 +111,9 @@ if [[ -n ${repos_pid:-} ]] && wait "$repos_pid"; then
 fi
 jq -n --argjson now "$now" --arg deployed "$deployed" --arg version "$version" --arg image "$image" --arg image_ref "$image_ref" \
   --arg health "$health" --arg started_at "$started_at" --argjson health_interval "$health_interval" \
-  --argjson total "$total" --argjson available "$available" --argjson branches "$branches" --slurpfile builds <(printf '%s\n' "$builds") \
+  --argjson nodes "$nodes" --argjson total "$total" --argjson available "$available" --argjson branches "$branches" --slurpfile builds <(printf '%s\n' "$builds") \
   --slurpfile repo_ci <(printf '%s\n' "$repos") \
-  '{updated_at:$now,host:"cabbage",deployed:$deployed,version:$version,image:$image,image_ref:$image_ref,health:$health,started_at:$started_at,health_interval:$health_interval,branches:$branches,builds:$builds[0],
+  '{updated_at:$now,host:"cabbage",nodes:$nodes,deployed:$deployed,version:$version,image:$image,image_ref:$image_ref,health:$health,started_at:$started_at,health_interval:$health_interval,branches:$branches,builds:$builds[0],
     repos:[($repo_ci[0].repos // [])[] | del(.history, .job_history)],
     disk:{path:"/",total_bytes:$total,available_bytes:$available,
           available_gib:(($available/1073741824*10|floor)/10),free_percent:(($available/$total*1000|floor)/10),

@@ -175,11 +175,16 @@ export async function currentBuilds(previous = {}, token, includeMain = false) {
 export function jobStage(jobs, name, parent, count = 1) {
   const stageJobs = jobs.filter(job => job.name === name || job.name.startsWith(`${name} / `));
   const running = stageJobs.some(job => job.state === 'in_progress');
-  const queued = stageJobs.some(job => job.state === 'queued');
+  const queued = stageJobs.some(job => ['queued','pending','requested'].includes(job.state));
   const failing = stageJobs.find(job => failed(job.state));
   const started = stageJobs.filter(job => job.started && !['queued', 'skipped'].includes(job.state))
     .map(job => job.started).sort()[0];
-  const successful = stageJobs.length === count && stageJobs.every(job => job.state === 'success');
+  // Selection runs inside the Docker queue. It is not a third platform.
+  // When it imports a previously built pair, GitHub skips the build matrix.
+  const selector = name === dockerBuild && stageJobs.find(job => job.name === `${name} / Select dev revision`);
+  const platforms = selector ? stageJobs.filter(job => job !== selector) : stageJobs;
+  const reused = selector?.state === 'success' && platforms.length && platforms.every(job => job.state === 'skipped');
+  const successful = reused || (platforms.length === count && platforms.every(job => job.state === 'success'));
   const finished = !running && !queued ? stageJobs.map(job => job.finished).filter(Boolean).sort().at(-1) : null;
   let state = 'waiting';
   if (running) state = 'in_progress';

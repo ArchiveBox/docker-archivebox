@@ -1,10 +1,19 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>ArchiveBox · Cabbage deployment</title>
+<title>ArchiveBox · Cluster deployment</title>
 <style>
 :root{color-scheme:light dark;font:16px/1.6 system-ui}body{max-width:960px;margin:48px auto;padding:0 24px}a{color:#478eff}h1{line-height:1.2}section{border:1px solid #8885;border-radius:12px;padding:24px;margin:20px 0}code{overflow-wrap:anywhere}table{width:100%;text-align:left}td,th{padding:10px 10px 10px 0;vertical-align:top}.muted{color:#888}.bad{color:#e76d53}progress{width:100%;height:20px}
 .builds{padding:0 20px;background:color-mix(in srgb, CanvasText 2%, Canvas)}
-#image{overflow-wrap:anywhere}
+#nodes{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:0 0 16px}
+.node{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 8px;border:1px solid #8885;border-radius:10px;padding:12px 16px;font-size:.84rem}
+.node strong{font-size:1rem;text-transform:capitalize}
+.node .health{margin-left:auto;display:flex;align-items:center;gap:5px}
+.node .health:before{content:"";width:8px;height:8px;border-radius:50%;background:#999}
+.node .healthy:before{background:#27a566}
+.node .unhealthy:before{background:#e76d53}
+.node small{width:100%;color:GrayText}
+.node code{margin-left:auto}
+@media(max-width:740px){#nodes{grid-template-columns:1fr;gap:6px}.node{padding:8px 12px}.node small{width:auto}.node .health{order:3}.node code{margin:0}}
 .build-row{display:grid;grid-template-columns:8rem minmax(0,1fr);align-items:start;gap:12px;padding:16px 0}
 .build-row + .build-row{border-top:1px solid #8884}
 .build-wait{grid-column:1/-1;border-left:3px solid #c27a20;background:#c27a2012;padding:7px 10px;font-size:.8rem;line-height:1.45;overflow-wrap:anywhere}
@@ -115,7 +124,8 @@ summary.job-count{display:list-item;cursor:pointer}
 }
 </style>
 <a href="/">← Service status & latency charts</a>
-<h1>Cabbage deployment</h1>
+<h1>ArchiveBox cluster</h1>
+<div id="nodes" aria-label="ArchiveBox nodes"></div>
 <section class="builds" aria-label="Docker build status">
   <div class="build-row" role="group" aria-labelledby="tag-dev"><div><code class="build-tag" id="tag-dev">:dev</code><a class="build-source" hidden></a></div><ol class="build-flow" id="flow-dev"></ol></div>
   <div class="build-row" role="group" aria-labelledby="tag-dev-unstable"><div><code class="build-tag" id="tag-dev-unstable">:dev-unstable</code><a class="build-source" hidden></a></div><ol class="build-flow" id="flow-dev-unstable"></ol></div>
@@ -129,10 +139,9 @@ summary.job-count{display:list-item;cursor:pointer}
   <div id="repo-cards" class="repo-grid"></div>
 </section>
 <p id="freshness">Loading current deployment…</p>
-<section><h2>ArchiveBox running now</h2><p id="commit"></p><p id="version"></p><small id="image" class="muted"></small></section>
-<section><h2>GitHub branch comparison</h2><table class="branch-table" role="table"><thead><tr><th>Branch</th><th>Head commit</th><th>Server relative to head</th></tr></thead><tbody id="branches"></tbody></table><p id="branch-time" class="muted"></p></section>
+<section><h2>GitHub branch comparison</h2><table class="branch-table" role="table"><thead><tr><th>Branch</th><th>Head commit</th><th>Cabbage relative to head</th></tr></thead><tbody id="branches"></tbody></table><p id="branch-time" class="muted"></p></section>
 <section><h2>Cabbage disk space</h2><p id="disk"></p><progress id="disk-bar" max="100"></progress><p class="muted">Root filesystem (/). The status check fails below 10 GiB or 10% available.</p></section>
-<p class="muted">Host metadata refreshes every minute; GitHub comparisons every 10 minutes and after a deployment. Revision comes from the running container's OCI image label. Monitoring is hosted on Cabbage, so a full host outage also takes this page offline.</p>
+<p class="muted">Lime and Lemon serve public requests. Cabbage is the standby and hosts monitoring.</p>
 <script type="module">
 import {currentBuilds, dockerBuild, earlyPublish, failed, github, jobStage, repo, requiredCI} from '/builds.mjs';
 
@@ -315,14 +324,12 @@ function buildNode(label, icon, stage, href, average, current, checkedAt, waits,
   const [mark, status] = marks[stage.state] || marks.unknown;
   node.innerHTML = `<span class="build-icon" aria-hidden="true"><svg viewBox="0 0 24 24">${icons[icon]}</svg><span class="build-mark">${mark}</span></span>`;
   const caption = element('span', label, 'build-label');
-  // Give the compound name a readable wrap point in the six-stage diagram.
-  if (icon === 'watchtower') caption.replaceChildren('Watch', element('wbr'), 'tower');
   node.append(caption);
   if (stage.revision && ['commit', 'registry'].includes(icon)) {
     node.append(element('code', stage.revision.slice(0, 7), 'build-revision'));
     node.title = [stage.version, stage.revision].filter(Boolean).join(' · ');
   }
-  if (stage.state !== 'commit') node.append(element('span', status, 'build-state'));
+  if (stage.state !== 'commit') node.append(element('span', stage.label || status, 'build-state'));
   const queued = stage.state === 'queued' && stage.jobs
     ?.filter(job => job.state === 'queued' && queueStart(job)).sort((a, b) => Date.parse(queueStart(a)) - Date.parse(queueStart(b)))[0];
   if (queued) {
@@ -338,7 +345,7 @@ function buildNode(label, icon, stage, href, average, current, checkedAt, waits,
     status.dataset.state = !work.running.length && !work.unavailable ? 'runner' : 'queued';
     node.append(status);
   }
-  if (href) node.append(element('span', icon === 'registry' ? '↗' : 'GitHub ↗', 'build-link'));
+  if (href && icon !== 'registry') node.append(element('span', 'GitHub ↗', 'build-link'));
   item.append(node);
   return item;
 }
@@ -441,7 +448,7 @@ function showPipelineWait(flow, stages, data, work) {
   } else {
     // These are the existing publication prerequisites, not guesses based on
     // the order GitHub happens to return matrix jobs or runner assignments.
-    const prerequisite = icon === 'watchtower' ? 'Docker Hub image' : stages[pending - 1]?.[0];
+    const prerequisite = stages[pending - 1]?.[0];
     const prior = stages[pending - 1]?.[2];
     const jobs = prior?.jobs?.filter(job => job.state !== 'success' && job.state !== 'skipped') || [];
     const failures = jobs.filter(job => failed(job.state));
@@ -476,6 +483,36 @@ function showPipelineWait(flow, stages, data, work) {
       prerequisite === 'CI' ? 'GitHub to finish the workflow' : prerequisite || 'GitHub workflow');
   }
 }
+// A successful Watchtower update on the standby says nothing about the
+// two serving nodes. Count only fresh, healthy observations of this SHA.
+function rollout(revision) {
+  const nodes = Object.values(latest?.nodes || {});
+  const fresh = node => Date.now() / 1000 - node.observed_at <= 180 && Date.now() / 1000 - latest.updated_at <= 180;
+  const ready = nodes.filter(node => revision && fresh(node) && node.health === 'healthy' && node.deployed === revision).length;
+  const total = nodes.length;
+  const state = !total || !revision || nodes.some(node => !fresh(node) || node.health === 'unknown') ? 'unknown' :
+    nodes.some(node => node.health === 'unhealthy') ? 'failure' : ready === total ? 'success' : 'in_progress';
+  return {state, ready, total, label:total && revision ? `${ready}/${total} live` : 'Unknown'};
+}
+function renderNodes() {
+  const target = getBuilds().tags?.['dev-unstable']?.revision;
+  const cards = Object.entries(latest.nodes || {}).map(([host, node]) => {
+    const card = element('div', undefined, 'node');
+    const fresh = Date.now() / 1000 - latest.updated_at <= 180;
+    const health = fresh ? node.health : 'unknown';
+    card.append(element('strong', host), element('span', health, 'health ' + health));
+    const observed = node.deployed && Date.now() / 1000 - node.observed_at <= 180;
+    const role = host === 'cabbage' ? 'Standby' : 'Public';
+    card.append(element('small', role + (observed && target && node.deployed !== target ? ' · Update pending' : '')));
+    if (observed) {
+      const commit = element('code');
+      commit.append(external(`${repo}/commit/${node.deployed}`, node.deployed.slice(0, 7)));
+      card.append(element('span', node.version), commit);
+    } else card.append(element('span', 'Revision unknown', 'muted'));
+    return card;
+  });
+  document.querySelector('#nodes').replaceChildren(...cards);
+}
 function stagesFor(tag, data) {
   const ci = data.ci;
   const image = data.tags?.[tag] || {};
@@ -484,11 +521,7 @@ function stagesFor(tag, data) {
   const start = ['Commit', 'commit', commit, ci && `${repo}/commit/${ci.revision}`];
   const end = [['Docker Hub', 'registry', registry, `https://hub.docker.com/r/archivebox/archivebox/tags?name=${tag}`]];
   if (latest?.image_ref?.endsWith(`:${tag}`)) {
-    let stage = watchtower || {state:'unknown'};
-    // A registry sample from before the last update may still contain the old image.
-    if (stage.state === 'success' && Date.parse(stage.finished) / 1000 <= data.collected_at &&
-      image.revision && image.revision !== latest.deployed) stage = {state:'waiting'};
-    end.push(['Watchtower', 'watchtower', stage, null, watchtower?.average ?? null]);
+    end.push(['Cluster', 'watchtower', rollout(image.revision), null, undefined]);
   }
   if (!ci) return [start, ...end];
   const averages = data.averages || {};
@@ -512,14 +545,14 @@ function stagesFor(tag, data) {
 function buildETA(tag, stages, data, work) {
   if (!data.ci || !data.checked_at || Date.now() / 1000 - data.checked_at > 600) return 'ETA —';
   const isLive = tag === 'dev-unstable';
-  const prefix = isLive ? 'Live on Cabbage ETA' : 'All CI ETA';
+  const prefix = isLive ? 'Cluster ETA' : 'All CI ETA';
   const format = seconds => seconds < 60 ? `${prefix} <1m` :
     `${prefix} ~${duration(Math.ceil(seconds / 60) * 60).replace(/ 00s$/, '')}`;
-  if (isLive && latest?.deployed === data.ci.revision) {
-    if (Date.now() / 1000 - latest.updated_at > 180) return `${prefix} —`;
-    if (latest.health === 'healthy') return 'Live on Cabbage';
-    if (latest.health === 'unhealthy') return 'Blocked';
-    return latest.health_interval ? format(Math.max(0, latest.health_interval - elapsed(latest.started_at))) : `${prefix} —`;
+  if (isLive && latest?.nodes) {
+    const cluster = rollout(data.ci.revision);
+    if (cluster.state === 'success') return 'Live on all nodes';
+    if (cluster.state === 'failure') return 'Node unhealthy';
+    if (data.tags?.[tag]?.revision === data.ci.revision) return cluster.state === 'unknown' ? 'Checking nodes' : 'Updating nodes';
   }
   if (!isLive && data.ci.state === 'success' && data.release?.status === 'completed' &&
       data.release.state === 'success') return 'All CI complete';
@@ -644,7 +677,7 @@ function showBuildETAs(data, work) {
     let eta = label.querySelector('.build-eta');
     if (!eta) {
       eta = element('div', undefined, 'build-eta');
-      eta.title = tag === 'dev-unstable' ? 'Estimated time until the new version is healthy on Cabbage.' :
+      eta.title = tag === 'dev-unstable' ? 'Estimated time to deployment based on the standby update interval.' :
         'Estimated time until all CI and release jobs finish, including Python artifacts, Docker images, and the release cascade.';
       label.append(eta);
     }
@@ -714,10 +747,11 @@ function getBuilds() {
 }
 function renderBuilds() {
   const data = getBuilds();
-  const key = [data.checked_at, data.collected_at, data.ci?.id, latest?.image_ref, latest?.deployed, Math.floor(Date.now() / 60000), ...(latest?.repos || []).map(item => item.checked_at),
+  const key = [data.checked_at, data.collected_at, data.ci?.id, latest?.image_ref, latest?.updated_at, Math.floor(Date.now() / 60000), ...(latest?.repos || []).map(item => item.checked_at),
     watchtower?.state, watchtower?.started, watchtower?.finished, watchtower?.average?.count].join();
   if (key === lastRendered) return;
   lastRendered = key;
+  if (latest) renderNodes();
   const work = runningJobs(data);
   showRunners(work);
   showBuildETAs(data, work);
@@ -864,7 +898,7 @@ function freshness() {
   if (!latest) return;
   const age = Math.floor(Date.now() / 1000 - latest.updated_at);
   const el = document.querySelector('#freshness');
-  el.textContent = `Host updated ${new Date(latest.updated_at * 1000).toLocaleString()} · ${age}s ago${age > 180 ? ' — STALE: collector is not updating' : ''}`;
+  el.textContent = `Cluster checked ${new Date(latest.updated_at * 1000).toLocaleString()} · ${age}s ago${age > 180 ? ' — STALE: collector is not updating' : ''}`;
   el.className = age > 180 ? 'bad' : 'muted';
 }
 async function refresh() {
@@ -873,9 +907,6 @@ async function refresh() {
     if (!response.ok) throw Error(`HTTP ${response.status}`);
     latest = await response.json();
     freshness();
-    document.querySelector('#commit').replaceChildren(link(latest.deployed));
-    document.querySelector('#version').textContent = `Version ${latest.version}`;
-    document.querySelector('#image').textContent = `Image ${latest.image}`;
     document.querySelector('#disk').textContent = `${latest.disk.available_gib} GiB available / ${(latest.disk.total_bytes / 1073741824).toFixed(1)} GiB · ${latest.disk.free_percent}% free`;
     document.querySelector('#disk-bar').value = 100 - latest.disk.free_percent;
     renderBuilds();
