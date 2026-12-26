@@ -93,10 +93,13 @@ services:
             - ./etc/cloudflared:/etc/cloudflared
         restart: always
 
-    # Run the postgres profile on three hosts with private, mutually reachable IPs.
-    # Each member holds one vote. Only Patroni starts or promotes PostgreSQL.
+    # Place one vote in each of three independent failure domains. Two votes
+    # must survive the loss of any one site for Patroni to promote a replica.
+    # Use postgres for both services, patroni for a database without a vote,
+    # and "docker compose up -d etcd" for a voter without an app or database.
+    # ETCD_HOSTS lists the voters on every Patroni host.
     etcd:
-        profiles: [postgres]
+        profiles: [postgres, etcd]
         image: registry.k8s.io/etcd:3.6.18-0
         restart: unless-stopped
         # etcd verifies the peer's source IP against its certificate. Docker
@@ -107,6 +110,8 @@ services:
             ETCD_NAME: ${ARCHIVEBOX_MACHINE_ID:-node}
             ETCD_DATA_DIR: /etcd
             ETCD_INITIAL_CLUSTER: ${ETCD_INITIAL_CLUSTER:-}
+            # Set existing when joining a member registered with etcdctl.
+            ETCD_INITIAL_CLUSTER_STATE: ${ETCD_INITIAL_CLUSTER_STATE:-new}
             ETCD_LISTEN_CLIENT_URLS: https://${NODE_IP:-127.0.0.1}:2379
             ETCD_ADVERTISE_CLIENT_URLS: https://${NODE_IP:-127.0.0.1}:2379
             ETCD_LISTEN_PEER_URLS: https://${NODE_IP:-127.0.0.1}:2380
@@ -127,7 +132,7 @@ services:
             - ${TLS_DIR:-./tls}:/tls:ro
 
     postgres:
-        profiles: [postgres]
+        profiles: [postgres, patroni]
         image: timescale/timescaledb-ha:pg17.12-ts2.32.3-oss-r645.1
         restart: unless-stopped
         stop_grace_period: 120s
