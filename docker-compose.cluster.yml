@@ -131,6 +131,18 @@ services:
             - ${ETCD_DIR:-./etcd}:/etcd
             - ${TLS_DIR:-./tls}:/tls:ro
 
+    # Optionally run one controller per cluster. Equal priorities leave the
+    # current leader alone. Patroni remains responsible for every promotion.
+    failback:
+        profiles: [failback]
+        image: timescale/timescaledb-ha:pg17.12-ts2.32.3-oss-r645.1
+        restart: unless-stopped
+        network_mode: host
+        entrypoint: [bash, /etc/patroni-failback.sh, "https://${NODE_IP:-127.0.0.1}:8008"]
+        volumes:
+            - ${TLS_DIR:-./tls}:/tls:ro
+            - ./patroni-failback.sh:/etc/patroni-failback.sh:ro
+
     postgres:
         profiles: [postgres, patroni]
         image: timescale/timescaledb-ha:pg17.12-ts2.32.3-oss-r645.1
@@ -203,6 +215,9 @@ configs:
                 - encoding: UTF8
                 - locale: C.UTF-8
               dcs:
+                # A returning peer can need hours to reconnect after a site
+                # outage. Bound retained WAL on the smallest database host.
+                member_slots_ttl: 259200  # 72 hours
                 ttl: 40
                 loop_wait: 10
                 retry_timeout: 10
@@ -214,9 +229,8 @@ configs:
                     max_connections: 180
                     max_wal_senders: 12
                     max_replication_slots: 12
-                    # Patroni drops a missing peer's slot after 30 minutes.
-                    # Keep recent WAL across promotions so a returning replica
-                    # can resume streaming without a full database copy.
+                    max_slot_wal_keep_size: ${MAX_SLOT_WAL_KEEP_SIZE:-12GB}
+                    # Rewind may start before the last replayed transaction.
                     wal_keep_size: 2GB
                     wal_log_hints: "on"
             postgresql:
