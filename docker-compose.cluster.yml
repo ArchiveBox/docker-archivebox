@@ -149,12 +149,46 @@ services:
         restart: unless-stopped
         stop_grace_period: 120s
         shm_size: 512m
-        # Start Patroni directly so the image's standalone initdb never runs.
-        entrypoint: [patroni, /etc/patroni.yml]
+        # Keep the limit local so a promotion never inherits a larger peer's disk budget.
+        entrypoint:
+            - bash
+            - -c
+            - |
+                size_wal() {
+                    local blocks bytes used=0 limit path=/pg/data/pg_wal
+                    if [[ -d $$path ]]; then
+                        read -r used _ < <(du -sB1 -H "$$path") || return 1
+                    else
+                        path=/pg  # Patroni hasn't created the data directory yet.
+                    fi
+                    read -r blocks bytes < <(stat -Lfc '%a %S' "$$path") || return 1
+                    # Count allocated WAL back in so retaining more WAL doesn't cut
+                    # its own budget. Leave half for checkpoints and other writes.
+                    limit=$$(( (blocks * bytes + used) / 2 / 1073741824 ))
+                    (( limit >= 2 )) || limit=2  # wal_keep_size already retains this much
+                    # Shrink immediately, but require 2 GiB of growth so small
+                    # fluctuations around a rounding boundary don't cause reloads.
+                    (( limit < current || limit >= current + 2 )) || return 0
+                    printf "max_slot_wal_keep_size = '%sGB'\n" "$$limit" > /home/postgres/wal.conf.tmp &&
+                        mv /home/postgres/wal.conf.tmp /home/postgres/wal.conf || return 1
+                    if [[ $$1 == reload && -f /pg/data/postmaster.pid ]]; then
+                        pg_ctl -D /pg/data reload || return 1
+                    fi
+                    current=$$limit
+                    echo "Local max_slot_wal_keep_size is $${current}GB"
+                }
+                if [[ -z "$$MAX_SLOT_WAL_KEEP_SIZE" ]]; then
+                    current=0
+                    # Size existing data before the first checkpoint after a restart.
+                    size_wal startup
+                    while sleep 60; do size_wal reload; done &
+                fi
+                exec patroni /etc/patroni.yml
         env_file: ["${PATRONI_ENV:-./patroni.env}"]
         environment:
             PGPORT: "15432"
             PGHOST: /var/run/postgresql
+            MAX_SLOT_WAL_KEEP_SIZE: ${MAX_SLOT_WAL_KEEP_SIZE:-}
             PATRONI_NAME: ${ARCHIVEBOX_MACHINE_ID:-node}
             PATRONI_ETCD3_HOSTS: ${ETCD_HOSTS:-127.0.0.1:2379}
             PATRONI_SUPERUSER_USERNAME: postgres
@@ -183,6 +217,9 @@ configs:
             shared_buffers = '384MB'
             maintenance_work_mem = '128MB'
             max_wal_size = '4GB'
+            # A cluster-wide max_slot_wal_keep_size in Patroni overrides both local settings.
+            max_slot_wal_keep_size = '${MAX_SLOT_WAL_KEEP_SIZE:-2GB}'
+            include_if_exists = '/home/postgres/wal.conf'
             wal_compression = on
             hot_standby_feedback = on
             autovacuum_vacuum_scale_factor = 0.08
@@ -215,8 +252,7 @@ configs:
                 - encoding: UTF8
                 - locale: C.UTF-8
               dcs:
-                # A returning peer can need hours to reconnect after a site
-                # outage. Bound retained WAL on the smallest database host.
+                # A returning peer can need hours to reconnect after a site outage.
                 member_slots_ttl: 259200  # 72 hours
                 ttl: 40
                 loop_wait: 10
@@ -229,7 +265,6 @@ configs:
                     max_connections: 180
                     max_wal_senders: 12
                     max_replication_slots: 12
-                    max_slot_wal_keep_size: ${MAX_SLOT_WAL_KEEP_SIZE:-12GB}
                     # Rewind may start before the last replayed transaction.
                     wal_keep_size: 2GB
                     wal_log_hints: "on"
