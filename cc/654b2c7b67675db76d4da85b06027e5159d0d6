@@ -1,0 +1,23 @@
+docker-compose.cluster.yml
+  s_dd342cc13f6238::t_cbff591e6eb7a3 232
+  s_dd342cc13f6238::t_c4f960949d31f3 134-145,218-219,233
+  s_dd342cc13f6238::t_305b95fdb9dbce 220
+patroni-failback.sh
+  s_dd342cc13f6238::t_f6dce133c12764 1-45
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "cc654b2c7b67675db76d4da85b06027e5159d0d6",
+  "prompts": {},
+  "sessions": {
+    "s_dd342cc13f6238": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b0a9-c60a-7540-97bb-32a14fc67d2f",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Nick Sweeting <git@sweeting.me>"
+    }
+  }
+}
