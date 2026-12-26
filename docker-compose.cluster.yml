@@ -214,6 +214,10 @@ configs:
                     max_connections: 180
                     max_wal_senders: 12
                     max_replication_slots: 12
+                    # Patroni drops a missing peer's slot after 30 minutes.
+                    # Keep recent WAL across promotions so a returning replica
+                    # can resume streaming without a full database copy.
+                    wal_keep_size: 2GB
                     wal_log_hints: "on"
             postgresql:
               data_dir: /pg/data
