@@ -83,6 +83,36 @@ for attempt in {1..6}; do
     if jq -e --argjson now "$now" '.lime.observed_at==$now and .lemon.observed_at==$now' <<< "$nodes" >/dev/null; then break; fi
 done
 
+# Brussel runs maintenance and storage workers without a web server. The
+# runner updates its own row, even when idle. Other nodes enqueue refreshes
+# for it while it is offline, so those writes cannot establish liveness.
+# Keep the worker visible if either monitoring source is unavailable.
+worker='{}'
+if sample=$(timeout 6 docker exec -i -e PGOPTIONS='-c statement_timeout=2000 -c default_transaction_read_only=on' \
+    archivebox-postgres-postgres-1 psql -XAt -v ON_ERROR_STOP=1 -U postgres -d archivebox <<'SQL'
+SELECT json_build_object(
+    'version', m.stats->>'archivebox_version',
+    'observed_at', extract(epoch FROM runner.modified_at)::bigint,
+    'queued', (SELECT count(*) FROM public.machine_process
+               WHERE machine_id=m.id AND status='queued' AND worker_type='storage-refresh')
+)
+FROM public.machine_machine m
+LEFT JOIN public.machine_process runner ON runner.machine_id=m.id
+    AND runner.process_type='orchestrator' AND runner.worker_type='worker_runner' AND runner.status='running'
+WHERE m.hostname='brussel' AND m.stats->>'node'='brussel'
+ORDER BY runner.modified_at DESC NULLS LAST LIMIT 1;
+SQL
+) && [[ -n $sample ]]; then
+    worker=$sample
+fi
+online=$(timeout 4 tailscale status --json | jq -r 'select(.Self.Online) | .Peer[] | select(.HostName=="brussel") | .Online') || online=''
+nodes=$(jq --argjson worker "$worker" --arg online "$online" --argjson now "$now" '
+    .brussel = ($worker + {health:
+        (if $online == "false" then "offline"
+         elif $worker.observed_at == null then "unknown"
+         elif $now - $worker.observed_at > 180 then "unhealthy"
+         else "healthy" end)})' <<< "$nodes")
+
 branches='{}'
 if [[ -f data/branches.json ]]; then branches=$(cat data/branches.json); fi
 cached=$(jq -r '.checked_at // 0' <<< "$branches")
