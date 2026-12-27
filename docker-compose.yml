@@ -18,11 +18,37 @@ services:
             - ./data:/data
             # Share supervisor sockets with one-off `docker compose run` commands.
             - tmp:/tmp/archivebox
+            # Optional Mesa Vulkan on Debian 13 amd64. Enable the Mesa device below too.
+            # MESA_ROOT can point to an extracted mesa-vulkan-drivers, libllvm19 and libz3-4 tree.
+            # - ${MESA_ROOT:-}/usr/lib/x86_64-linux-gnu/libvulkan_${MESA_DRIVER:-radeon}.so:/usr/lib/x86_64-linux-gnu/libvulkan_${MESA_DRIVER:-radeon}.so:ro
+            # - ${MESA_ROOT:-}/usr/lib/x86_64-linux-gnu/libLLVM.so.19.1:/usr/lib/x86_64-linux-gnu/libLLVM.so.19.1:ro
+            # - ${MESA_ROOT:-}/usr/lib/x86_64-linux-gnu/libz3.so.4:/usr/lib/x86_64-linux-gnu/libz3.so.4:ro
+            # - ${MESA_ROOT:-}/usr/share/vulkan/icd.d/${MESA_DRIVER:-radeon}_icd.json:/etc/vulkan/icd.d/${MESA_DRIVER:-radeon}_icd.json:ro
+            # Optional NVIDIA Vulkan. Enable the NVIDIA environment and device below too.
+            # curl -fsSLO https://raw.githubusercontent.com/ArchiveBox/docker-archivebox/main/nvidia_icd.json
+            # - type: bind
+            #   source: ${NVIDIA_ICD_PATH:-./nvidia_icd.json}
+            #   target: /etc/vulkan/icd.d/archivebox-nvidia.json
+            #   read_only: true
+            #   bind: {create_host_path: false}
         pids_limit: 2048
         shm_size: "1gb"
         ulimits:
             nofile: 8192  # concurrent replay files, SQLite connections, and capture hooks
+        # Mesa GPU for headless Chrome. Choose the render device and group in .env with stat -c '%n %g' /dev/dri/renderD*
+        # devices:
+        #     - "${RENDER_DEVICE:-/dev/dri/renderD128}:${RENDER_DEVICE:-/dev/dri/renderD128}:rw"
+        # group_add: ["${RENDER_GID:?Set RENDER_GID to the device group ID}"]
+        # NVIDIA GPU for headless Chrome with NVIDIA Container Toolkit. Set NVIDIA_GPU_ID in .env to select another card.
+        # deploy:
+        #     resources:
+        #         reservations:
+        #             devices:
+        #                 - driver: nvidia
+        #                   device_ids: ["${NVIDIA_GPU_ID:-0}"]
+        #                   capabilities: [gpu]
         environment:
+            # - NVIDIA_DRIVER_CAPABILITIES=graphics,utility,compute
             - PUID                              # optional numeric UID; defaults to collection owner or 911
             - PGID                              # optional numeric GID; defaults to collection group or 911
             - BASE_URL                          # optional canonical URL; otherwise set by the first-run wizard
