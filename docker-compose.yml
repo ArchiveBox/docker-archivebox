@@ -35,7 +35,7 @@ services:
         shm_size: "1gb"
         ulimits:
             nofile: 8192  # concurrent replay files, SQLite connections, and capture hooks
-        # Mesa GPU for headless Chrome. Choose the render device and group in .env with stat -c '%n %g' /dev/dri/renderD*
+        # Mesa GPU for headless Chrome. Choose the render device and group in .env with stat -c '%n %g' /dev/dri/render*
         # devices:
         #     - "${RENDER_DEVICE:-/dev/dri/renderD128}:${RENDER_DEVICE:-/dev/dri/renderD128}:rw"
         # group_add: ["${RENDER_GID:?Set RENDER_GID to the device group ID}"]
