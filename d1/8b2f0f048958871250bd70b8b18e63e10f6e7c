@@ -1,0 +1,21 @@
+status/collect.sh
+  s_94d480755c68bc::t_cf78cc091902c7 86-115
+status/public/deployment.html
+  s_94d480755c68bc::t_636097575fa6a2 7-8,13-14,17-18,146,488-489,491-496,498-501,511-522,573
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d18b2f0f048958871250bd70b8b18e63e10f6e7c",
+  "prompts": {},
+  "sessions": {
+    "s_94d480755c68bc": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b1e8-90ba-7c01-8369-866796f19f46",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Nick Sweeting <git@sweeting.me>"
+    }
+  }
+}
