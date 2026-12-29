@@ -330,13 +330,25 @@ def render(
             extra_listener = "listen 443 ssl;" if tls else "listen 80;"
             if tls:
                 config += f"\nserver {{ listen 80; server_name {domain}; location /.well-known/acme-challenge/ {{ root /var/www/acme; }} location / {{ return 301 https://{domain}$request_uri; }} }}\n"
+        # A service can publish files alongside its own UI. Keep them separate
+        # from private plugin data and leave other services' routes unchanged.
+        location = "location /"
+        if (data / "public" / item["name"]).is_dir():
+            location = f"""location / {{
+        root /usr/share/nginx/public/{item["name"]};
+        include /etc/nginx/mime.types;
+        types {{ application/javascript mjs; }}
+        add_header Cache-Control "no-store";
+        try_files $uri $uri.html @upstream;
+    }}
+    location @upstream"""
         config += f"""\nserver {{
     {extra_listener}
     listen {item["port"]}{" ssl" if tls else ""};
     server_name {server_names};
     {certificate}
     location /.well-known/acme-challenge/ {{ root /var/www/acme; }}
-    location / {{
+    {location} {{
         set $upstream http://{item["name"]}:{item["target"]};
         proxy_pass $upstream;
         proxy_http_version 1.1;

@@ -42,6 +42,7 @@ services:
       - "${HUB_BIND:-0.0.0.0}:5790-5799:5790-5799"
     volumes:
       - ./data/nginx:/etc/nginx/conf.d:ro
+      - ./data/public:/usr/share/nginx/public:ro
       - ./data/static:/usr/share/nginx/html:ro
       - ./data/acme:/var/www/acme:ro
       - ./data/letsencrypt:/etc/letsencrypt:ro
@@ -54,17 +55,74 @@ services:
       - ./data/acme:/var/www/acme
       - ./data/letsencrypt:/etc/letsencrypt
 
-  # Alternative ingress, following Cabbage's /opt/archivebox.demo stack:
-  # set HUB_TLS=off, HUB_BASE_URL=https://hub.yourdomain.com, HUB_BIND=127.0.0.1.
-  # Create tunnel credentials and etc/cloudflared/config.yml, then uncomment:
-  # argo:
-  #   image: cloudflare/cloudflared:2026.10.3
-  #   command: tunnel --no-autoupdate --config /etc/cloudflared/config.yml run
-  #   volumes:
-  #     - ./etc/cloudflared:/etc/cloudflared:ro
-  #   restart: unless-stopped
-  #   depends_on: [nginx]
-  #   cpus: 0.5
-  #   mem_limit: 256m
-  # Route the hub hostname to http://nginx:80 and separate plugin hostnames to
-  # http://nginx:5781, :5783, etc. Cloudflare Tunnel doesn't publish these ports.
+  archivebox-live:
+    profiles: [live]
+    image: ghcr.io/archivebox/archivebox-unkernel:runtime
+    labels:
+      com.centurylinklabs.watchtower.enable: "true"
+    restart: unless-stopped
+    init: true
+    environment:
+      ARCHIVEBOX_ORIGIN: ${ARCHIVEBOX_ORIGIN:-}
+    volumes:
+      - ${ARCHIVEBOX_LIVE_DIR:-./data/archivebox-live}/runtime:/srv/guest:ro
+      - ${ARCHIVEBOX_LIVE_DIR:-./data/archivebox-live}/artifacts:/srv/runtime/artifacts:ro
+    read_only: true
+    tmpfs:
+      - /tmp
+    mem_limit: 512m
+    pids_limit: 192
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: 5m
+        max-file: '2'
+    networks: [live]
+
+  # Keep each connector's generated state across upgrades. Only the account
+  # PEM is supplied by the operator, mounted read-only outside that state.
+  argo:
+    profiles: [status]
+    image: cloudflare/cloudflared:2026.10.0
+    # Cloudflared also interprets its default log format as a credential
+    # output format on first creation. Clear it for the create-and-run CLI.
+    command: >-
+      tunnel --output= --no-autoupdate --loglevel info --retries 15 --protocol http2
+      --origincert /home/nonroot/cert.pem --overwrite-dns
+      --hostname "${GATUS_TUNNEL_HOSTNAME:-}" --url http://nginx:5780
+      --name "${GATUS_TUNNEL_HOSTNAME:-}"
+    volumes:
+      - cloudflared:/home/nonroot
+      - ${GATUS_TUNNEL_CERT:-./data/gatus-tunnel/cert.pem}:/home/nonroot/cert.pem:ro
+    restart: unless-stopped
+    depends_on: [nginx]
+    cpus: 0.5
+    mem_limit: 256m
+
+  argo-live:
+    profiles: [live]
+    image: cloudflare/cloudflared:2026.10.0
+    command: >-
+      tunnel --output= --no-autoupdate --loglevel info --retries 15 --protocol http2
+      --origincert /home/nonroot/cert.pem --overwrite-dns
+      --hostname "${ARCHIVEBOX_LIVE_TUNNEL_HOSTNAME:-}" --url http://archivebox-live:8080
+      --name "${ARCHIVEBOX_LIVE_TUNNEL_HOSTNAME:-}"
+    volumes:
+      - cloudflared-live:/home/nonroot
+      - ${ARCHIVEBOX_LIVE_TUNNEL_CERT:-./data/live-tunnel/cert.pem}:/home/nonroot/cert.pem:ro
+    restart: unless-stopped
+    depends_on: [archivebox-live]
+    networks: [live]
+    cpus: 0.5
+    mem_limit: 256m
+
+networks:
+  live:
+
+volumes:
+  cloudflared:
+  cloudflared-live:

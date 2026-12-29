@@ -228,3 +228,27 @@ def test_network_plugins_run_independently(tmp_path, plugin):
     )
     if plugin == "tailscale":
         assert "TS_SERVE_CONFIG" not in services["tailscale"]["environment"]
+
+
+def test_public_files_are_scoped_to_the_service(tmp_path):
+    public = tmp_path / "data/public/gatus"
+    public.mkdir(parents=True)
+    result = generate(tmp_path, HUB_PLUGINS_ENABLED="gatus,favicon")
+    assert result.returncode == 0, result.stderr
+    config = (tmp_path / "data/nginx/default.conf").read_text()
+    assert config.count("root /usr/share/nginx/public/gatus;") == 1
+    assert "root /usr/share/nginx/public/favicon;" not in config
+    assert "try_files $uri $uri.html @upstream;" in config
+    subprocess.run(
+        [
+            "docker",
+            "run",
+            "--rm",
+            "-v",
+            f"{tmp_path}/data/nginx:/etc/nginx/conf.d:ro",
+            "nginx:1.28-alpine",
+            "nginx",
+            "-t",
+        ],
+        check=True,
+    )
