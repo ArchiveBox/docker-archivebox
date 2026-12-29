@@ -1,32 +1,32 @@
+# Compose override for ArchiveBox Hub on Cabbage. Hub owns nginx and Gatus.
 services:
-  gatus:
-    image: twinproduction/gatus:v5.37.0
-    restart: unless-stopped
-    env_file: .env
-    volumes:
-      - ./config.yaml:/config/config.yaml:ro
-      - ./data:/data
-    ports:
-      - 127.0.0.1:18081:8080
-    cpus: 0.5
-    mem_limit: 512m
   nginx:
-    image: nginx:stable-alpine
-    restart: unless-stopped
-    volumes:
-      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
-      - ./public:/usr/share/nginx/html:ro
     ports:
-      - 127.0.0.1:18080:80
-    depends_on: [gatus]
-    cpus: 0.25
-    mem_limit: 64m
-  argo:
-    image: cloudflare/cloudflared:2026.10.3
-    command: tunnel --no-autoupdate --config /etc/cloudflared/config.yml run
+      # Keep the deployment collector's heartbeat on loopback.
+      - "127.0.0.1:18081:5780"
+      - "127.0.0.1:18080:80"
     volumes:
-      - ./etc/cloudflared:/etc/cloudflared:ro
+      - /opt/archivebox.status/nginx.conf:/etc/nginx/conf.d/status.conf:ro
+      - /opt/archivebox.status/public:/usr/share/nginx/status:ro
+  argo:
+    image: cloudflare/cloudflared:2026.10.0
+    # status.archivebox.io aliases this hostname. Reuse the same route for both.
+    # As in the cluster deployment, clear the log format because tunnel creation
+    # also interprets "default" as a requested credential output format.
+    command: >-
+      tunnel --output= --no-autoupdate --loglevel info --retries 15 --protocol http2
+      --origincert /home/nonroot/cert.pem --overwrite-dns
+      --hostname archiveboxstatus.zervice.io --url http://nginx:80
+      --name archiveboxstatus.zervice.io
+    volumes:
+      # cloudflared writes the new tunnel's credentials beside its cert once.
+      # Preserve them across container replacements while keeping the PEM read-only.
+      - cloudflared:/home/nonroot
+      - /opt/archivebox.status/etc/cloudflared/cert.pem:/home/nonroot/cert.pem:ro
     restart: unless-stopped
     depends_on: [nginx]
     cpus: 0.5
     mem_limit: 256m
+
+volumes:
+  cloudflared:
