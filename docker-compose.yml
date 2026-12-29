@@ -85,6 +85,8 @@ services:
 
   # Keep each connector's generated state across upgrades. Only the account
   # PEM is supplied by the operator, mounted read-only outside that state.
+  # Download cert.pem from https://dash.cloudflare.com/argotunnel
+  # and save it at GATUS_TUNNEL_CERT.
   argo:
     profiles: [status]
     image: cloudflare/cloudflared:2026.10.0
@@ -103,6 +105,8 @@ services:
     cpus: 0.5
     mem_limit: 256m
 
+  # Download cert.pem from https://dash.cloudflare.com/argotunnel
+  # and save it at ARCHIVEBOX_LIVE_TUNNEL_CERT.
   argo-live:
     profiles: [live]
     image: cloudflare/cloudflared:2026.10.0
