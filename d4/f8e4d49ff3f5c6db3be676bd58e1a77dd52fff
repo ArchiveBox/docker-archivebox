@@ -1,0 +1,25 @@
+.env.example
+  s_eeff9a43a5d551::t_209be11ed9d441 1-32
+.gitignore
+  s_eeff9a43a5d551::t_03763a2dcf30b0 1-2
+archivebox-tunnel.sh
+  s_eeff9a43a5d551::t_a976f8acec1dcf 1-88
+docker-compose.cluster.yml
+  s_eeff9a43a5d551::t_1d46267b13752e 7-17,27-32,61,72-83,87-90,92-93,98-121,132,141-142,266-308
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d4f8e4d49ff3f5c6db3be676bd58e1a77dd52fff",
+  "prompts": {},
+  "sessions": {
+    "s_eeff9a43a5d551": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b9b3-db92-77c2-951e-24d23c5317cb",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Nick Sweeting <git@sweeting.me>"
+    }
+  }
+}
