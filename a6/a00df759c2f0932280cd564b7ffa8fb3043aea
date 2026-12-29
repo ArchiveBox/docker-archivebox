@@ -1,0 +1,28 @@
+.env.example
+  s_eeff9a43a5d551::t_7ee9b68b4cf773 22-41
+  s_eeff9a43a5d551::t_94fc1d68c4d86f 42-43
+.gitignore
+  s_eeff9a43a5d551::t_22b015fa9e43ce 3-4
+docker-compose.chatbot.yml
+  s_eeff9a43a5d551::t_965e090ec34d4f 1-23
+docker-compose.cluster.yml
+  s_eeff9a43a5d551::t_1939535a694266 26-30,127-142,287-303
+docker-compose.truenas.yml
+  s_eeff9a43a5d551::t_6e07d1258db0cd 1-49
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a6a00df759c2f0932280cd564b7ffa8fb3043aea",
+  "prompts": {},
+  "sessions": {
+    "s_eeff9a43a5d551": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b9b3-db92-77c2-951e-24d23c5317cb",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Nick Sweeting <git@sweeting.me>"
+    }
+  }
+}
