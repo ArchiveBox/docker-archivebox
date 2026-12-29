@@ -11,6 +11,11 @@ x-dns: &dns
 services:
     archivebox:
         <<: *dns
+        # TrueNAS supplies a fixed include list instead of reading COMPOSE_FILE.
+        # Resolve the device here so changing .env keeps the same app and service.
+        extends:
+            file: docker-compose.${ARCHIVEBOX_GPU:-cpu}.yml
+            service: archivebox
         pull_policy: missing
         # TrueNAS invokes Compose from the app directory. Bare pass-through
         # keys there can discard values supplied by the included env files.

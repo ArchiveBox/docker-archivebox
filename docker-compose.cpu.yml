@@ -1,0 +1,3 @@
+# TrueNAS needs a valid extends target even when no GPU is selected.
+services:
+    archivebox: {}
