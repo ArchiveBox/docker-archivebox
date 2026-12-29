@@ -1,0 +1,23 @@
+docker-compose.cluster.yml
+  s_3904e21b37ea98::t_2cec3c707ec43b 4-8,23-28
+status/collect.sh
+  s_3904e21b37ea98::t_17f13c91454559 74-78,80,83,86-88,92-95,97
+status/public/deployment.html
+  s_3904e21b37ea98::t_839a7e563759c6 18,146,492,508,557
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "1fc4d318426e15c8fa5ac659f9edd2b2c47a9aa6",
+  "prompts": {},
+  "sessions": {
+    "s_3904e21b37ea98": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c31c-cb8c-7201-9667-d0880fd7ef89",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Nick Sweeting <git@sweeting.me>"
+    }
+  }
+}
