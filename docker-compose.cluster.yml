@@ -4,6 +4,17 @@ services:
         restart: unless-stopped
         stop_grace_period: 90s
         shm_size: 1gb
+        hostname: ${ARCHIVEBOX_MACHINE_ID:-archivebox}
+        # The fallback monitor reaches the node through host loopback so its
+        # primary probes use the host's private Tailscale routes.
+        ports:
+            - "127.0.0.1:${ARCHIVEBOX_PORT:-15797}:5797"
+        healthcheck:
+            test: ["CMD-SHELL", "curl -fsS -H 'Host: ${ARCHIVEBOX_ADMIN_HOST:-localhost}' http://127.0.0.1:5797/ready/ | grep -q OK"]
+            interval: 30s
+            timeout: 20s
+            retries: 15
+            start_period: 30s
         ulimits:
             nofile:
                 soft: 8192  # concurrent replay files, SQLite connections, and capture hooks
@@ -13,7 +24,12 @@ services:
         volumes:
             - ./data:/data
         environment:
-            BASE_URL: ${BASE_URL:-https://example.org}
+            BASE_URL:
+            PUID:
+            ALLOWED_HOSTS:
+            CSRF_TRUSTED_ORIGINS:
+            PGSERVICE:
+            PGSERVICEFILE:
             SERVER_SECURITY_MODE: safe-subdomains-fullreplay
             PERMISSIONS: ${PERMISSIONS:-public}
             PUBLIC_ADD_VIEW: "False"
@@ -42,7 +58,7 @@ services:
 
     # Opt in with COMPOSE_PROFILES=watchtower in .env. The socket grants control of Docker.
     watchtower:
-        profiles: [watchtower]
+        profiles: [watchtower, full-primary-replica, fallback-only]
         image: nickfedor/watchtower:1.23.2
         restart: unless-stopped
         # Limit updates to this project's ArchiveBox server, including on shared hosts.
@@ -53,21 +69,55 @@ services:
         volumes:
             - /var/run/docker.sock:/var/run/docker.sock
 
-    argo:
-        profiles: [tunnel]
-        image: cloudflare/cloudflared
+    # Download cert.pem from https://dash.cloudflare.com/argotunnel
+    # The primary and fallback join the same tunnel without rewriting DNS.
+    argo: &argo
+        profiles: [tunnel, full-primary-replica]
+        build:
+            context: .
+            dockerfile_inline: |
+                FROM cloudflare/cloudflared:2026.10.0 AS cloudflared
+                FROM curlimages/curl:8.17.0
+                COPY --from=cloudflared /usr/local/bin/cloudflared /usr/local/bin/
+        user: "65532:65532"
+        init: true
         depends_on:
             archivebox:
                 condition: service_healthy
-        # Each public server runs the same named tunnel to its own origin.
-        command: >-
-            tunnel --no-autoupdate --loglevel info --protocol http2 --url http://archivebox:5797
-            run --credentials-file /etc/cloudflared/tunnel.json ${TUNNEL_ID:-}
+        entrypoint: ["/bin/sh", "/archivebox-tunnel.sh"]
+        command: [primary]
+        environment:
+            TUNNEL_ID: ${TUNNEL_ID:-}
         volumes:
-            - ./etc/cloudflared/tunnel.json:/etc/cloudflared/tunnel.json:ro
+            - ./archivebox-tunnel.sh:/archivebox-tunnel.sh:ro
+            - ${TUNNEL_CERT:-./etc/cloudflared/cert.pem}:/etc/cloudflared/cert.pem:ro
         cpus: 1
         mem_limit: 256m
         restart: unless-stopped
+
+    # Download cert.pem from https://dash.cloudflare.com/argotunnel
+    argo-fallback:
+        <<: *argo
+        profiles: [fallback-only]
+        network_mode: host
+        command: [fallback]
+        environment:
+            TUNNEL_ID: ${TUNNEL_ID:-}
+            TUNNEL_PRIMARY_URLS: ${TUNNEL_PRIMARY_URLS:-}
+            TUNNEL_PUBLIC_URL: ${TUNNEL_PUBLIC_URL:-}
+            ARCHIVEBOX_ADMIN_HOST: ${ARCHIVEBOX_ADMIN_HOST:-localhost}
+            ARCHIVEBOX_PORT: ${ARCHIVEBOX_PORT:-15797}
+
+    # Only report a primary as available if its app and tunnel are both ready.
+    health:
+        profiles: [full-primary-replica]
+        image: haproxy:3.2-alpine
+        restart: unless-stopped
+        ports:
+            - "${NODE_IP:-127.0.0.1}:5799:5799"
+        configs:
+            - source: health
+              target: /usr/local/etc/haproxy/haproxy.cfg
 
     archivebox-chat-bot:
         profiles: [chatbot, chatbot-public]
@@ -79,6 +129,7 @@ services:
         volumes:
             - ./archivebox-chat-bot:/data
 
+    # Download cert.pem from https://dash.cloudflare.com/argotunnel
     argo-chatbot:
         profiles: [chatbot-public]
         image: cloudflare/cloudflared
@@ -87,8 +138,8 @@ services:
                 condition: service_healthy
         command: >-
             tunnel --output= --no-autoupdate --loglevel info --retries 15 --protocol http2
-            --overwrite-dns --hostname chatbot.example.org --url http://archivebox-chat-bot:5798
-            --name chatbot.example.org
+            --overwrite-dns --hostname "${CHATBOT_TUNNEL_HOSTNAME:-}" --url http://archivebox-chat-bot:5798
+            --name "${CHATBOT_TUNNEL_HOSTNAME:-}"
         volumes:
             - ./etc/cloudflared:/etc/cloudflared
         restart: always
@@ -212,6 +263,49 @@ services:
             start_period: 60s
 
 configs:
+    health:
+        content: |
+            global
+                log stdout format raw local0
+                maxconn 32
+                nbthread 1
+
+            defaults
+                log global
+                mode http
+                option log-health-checks
+                timeout connect 2s
+                timeout client 4s
+                timeout server 4s
+                default-server inter 5s fall 1 rise 1 init-state fully-down resolvers docker init-addr none resolve-prefer ipv4
+
+            # Watchtower can change either container's address during an update.
+            resolvers docker
+                nameserver dns 127.0.0.11:53
+                hold valid 5s
+                hold nx 5s
+
+            frontend health
+                bind :5799
+                # Only report readiness on the private Tailscale address. Never proxy an incoming request.
+                http-request deny unless { path /health/ } { method GET }
+                http-request return status 503 content-type text/plain string unavailable if { nbsrv(archivebox) eq 0 }
+                http-request return status 503 content-type text/plain string unavailable if { nbsrv(argo) eq 0 }
+                http-request return status 200 content-type text/plain string OK
+
+            backend archivebox
+                option httpchk
+                http-check send meth GET uri /ready/ ver HTTP/1.1 hdr Host ${ARCHIVEBOX_ADMIN_HOST:-localhost}
+                http-check expect status 200
+                http-check expect string OK
+                server archivebox archivebox:5797 check
+
+            backend argo
+                option httpchk
+                http-check send meth GET uri /ready ver HTTP/1.1 hdr Host localhost
+                http-check expect status 200
+                server argo argo:20241 check
+
     postgresql:
         content: |
             shared_buffers = '384MB'
