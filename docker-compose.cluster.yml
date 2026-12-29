@@ -1,6 +1,11 @@
 services:
     archivebox:
         image: archivebox/archivebox:${ARCHIVEBOX_TAG:-dev}
+        # Web UI and REST API only: uncomment command and the Sonic settings below.
+        # Use a unique machine ID, the cluster's writable PostgreSQL endpoint and
+        # shared storage. Other hosts run the queue. Start only this service with
+        # docker compose up -d archivebox
+        # command: ["archivebox", "server", "--web-only", "--init", "0.0.0.0:5797"]
         restart: unless-stopped
         stop_grace_period: 90s
         shm_size: 1gb
@@ -15,6 +20,12 @@ services:
         environment:
             BASE_URL: ${BASE_URL:-https://example.org}
             SERVER_SECURITY_MODE: safe-subdomains-fullreplay
+            # For a single HTTPS hostname, set BASE_URL in .env and replace
+            # SERVER_SECURITY_MODE above with safe-onedomain-nojsreplay.
+            # SEARCH_BACKEND_ENGINE: sonic
+            # SEARCH_BACKEND_SONIC_HOST_NAME: ${SEARCH_BACKEND_SONIC_HOST_NAME:?Set the private Sonic host}
+            # SEARCH_BACKEND_SONIC_PORT: ${SEARCH_BACKEND_SONIC_PORT:-1491}
+            # SEARCH_BACKEND_SONIC_PASSWORD: ${SEARCH_BACKEND_SONIC_PASSWORD:?Set the shared Sonic password}
             PERMISSIONS: ${PERMISSIONS:-public}
             PUBLIC_ADD_VIEW: "False"
             ARCHIVEBOX_MACHINE_ID:
