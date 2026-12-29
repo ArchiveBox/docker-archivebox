@@ -23,6 +23,11 @@ services:
             com.centurylinklabs.watchtower.scope: "${COMPOSE_PROJECT_NAME}"
         volumes:
             - ./data:/data
+        # Only the node sharing its local index needs these credentials.
+        # The TCP proxy never receives the password.
+        env_file:
+            - path: ./sonic.env
+              required: false
         environment:
             BASE_URL:
             PUID:
@@ -117,6 +122,22 @@ services:
             - "${NODE_IP:-127.0.0.1}:5799:5799"
         configs:
             - source: health
+              target: /usr/local/etc/haproxy/haproxy.cfg
+
+    # Profiles can publish a service, but cannot add a port to a running
+    # ArchiveBox service. Keep the index inside ArchiveBox and expose only
+    # this TCP listener on the selected private address.
+    sonic-proxy:
+        profiles: [sonic-shared-with-lan]
+        image: haproxy:3.2-alpine
+        restart: unless-stopped
+        depends_on:
+            archivebox:
+                condition: service_healthy
+        ports:
+            - "${NODE_IP:-127.0.0.1}:1491:1491"
+        configs:
+            - source: sonic
               target: /usr/local/etc/haproxy/haproxy.cfg
 
     archivebox-chat-bot:
@@ -263,6 +284,23 @@ services:
             start_period: 60s
 
 configs:
+    sonic:
+        content: |
+            global
+                maxconn 64
+                nbthread 1
+            resolvers docker
+                nameserver dns 127.0.0.11:53
+                hold valid 5s
+                hold nx 5s
+            listen sonic
+                mode tcp
+                bind :1491
+                timeout connect 2s
+                timeout client 60s
+                timeout server 60s
+                server sonic archivebox:1491 check resolvers docker init-addr none resolve-prefer ipv4
+
     health:
         content: |
             global

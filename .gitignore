@@ -1,2 +1,4 @@
 /.env
 /etc/cloudflared/
+/sonic.env
+/database.env
