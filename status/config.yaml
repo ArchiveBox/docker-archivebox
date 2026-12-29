@@ -63,7 +63,7 @@ endpoints:
     conditions: ["[STATUS] == 200"]
   - name: Disk free
     group: Cabbage
-    url: http://nginx/deployment.json
+    url: http://nginx:5780/deployment.json
     interval: 1m
     ui:
       hide-url: true

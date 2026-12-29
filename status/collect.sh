@@ -136,4 +136,4 @@ mv public/deployment.json.tmp public/deployment.json
 # A missed heartbeat is marked failed by Gatus after three minutes.
 printf 'header = "Authorization: Bearer %s"\n' "$COLLECTOR_TOKEN" |
     curl --config - -fsS --max-time 15 -X POST \
-    'http://127.0.0.1:18081/api/v1/endpoints/cabbage_deployment-collector/external?success=true' >/dev/null
+    'http://127.0.0.1:5780/api/v1/endpoints/cabbage_deployment-collector/external?success=true' >/dev/null
