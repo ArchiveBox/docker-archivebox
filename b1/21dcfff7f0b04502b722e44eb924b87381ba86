@@ -1,0 +1,21 @@
+status/nginx.conf
+  s_eeff9a43a5d551::t_9f0e50ff62fef6 1-2,4,6-12,15,19,23,27,32-33
+status/docker-compose.yml
+  s_eeff9a43a5d551::t_296a334a0f9f32 1,5-10,12-20,22-25,30-32
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b121dcfff7f0b04502b722e44eb924b87381ba86",
+  "prompts": {},
+  "sessions": {
+    "s_eeff9a43a5d551": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b9b3-db92-77c2-951e-24d23c5317cb",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Nick Sweeting <git@sweeting.me>"
+    }
+  }
+}
