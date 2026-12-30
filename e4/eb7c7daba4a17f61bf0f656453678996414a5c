@@ -1,0 +1,23 @@
+docker-compose.hub.yml
+  s_cad17d8a303d4d::t_9f9e01657ab268 111-128
+hub/tests/test_cli.py
+  s_cad17d8a303d4d::t_0730719c6432d4 37,48,86-92
+hub/vm-assets.conf
+  s_cad17d8a303d4d::t_dabaa85515d696 1-53
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e4eb7c7daba4a17f61bf0f656453678996414a5c",
+  "prompts": {},
+  "sessions": {
+    "s_cad17d8a303d4d": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b8f0-2d54-7941-b96e-44ff959da85f",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Nick Sweeting <git@sweeting.me>"
+    }
+  }
+}
