@@ -1,15 +1,15 @@
 services:
     # Optionally run one controller per cluster. Equal priorities leave the
     # current leader alone. Patroni remains responsible for every promotion.
-    failback:
-        profiles: [failback]
+    postgresql-standby:
+        profiles: [postgresql-standby]
         image: timescale/timescaledb-ha:pg17.12-ts2.32.3-oss-r645.1
         restart: unless-stopped
         network_mode: host
-        entrypoint: [bash, /etc/patroni-failback.sh, "https://${NODE_IP:-127.0.0.1}:8008"]
+        entrypoint: [bash, /etc/postgresql-standby.sh, "https://${NODE_IP:-127.0.0.1}:8008"]
         volumes:
             - ${TLS_DIR:-./tls}:/tls:ro
-            - ./patroni-failback.sh:/etc/patroni-failback.sh:ro
+            - ./postgresql-standby.sh:/etc/postgresql-standby.sh:ro
 
     postgres:
         profiles: [postgres, patroni]

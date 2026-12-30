@@ -3,7 +3,7 @@ services:
     archivebox: &archivebox
         # Compose selects whole services. Keep the web-only command separate
         # so selecting that role never starts a second server with workers.
-        profiles: [archivebox, archivebox-server, fallback-only, argo, argo-fallback]
+        profiles: [archivebox, archivebox-server, archivebox-server-standby, argo, argo-fallback]
         image: archivebox/archivebox:${ARCHIVEBOX_TAG:-dev}
         restart: unless-stopped
         stop_grace_period: 90s
@@ -101,7 +101,7 @@ services:
 
     # Opt in with COMPOSE_PROFILES=watchtower in .env. The socket grants control of Docker.
     watchtower:
-        profiles: [watchtower, archivebox-server, fallback-only, web-only, live]
+        profiles: [watchtower, archivebox-server, archivebox-server-standby, web-only, live]
         image: nickfedor/watchtower:1.23.2
         restart: unless-stopped
         # Limit updates to this project's ArchiveBox server, including on shared hosts.
@@ -136,7 +136,7 @@ services:
     # Download cert.pem from https://dash.cloudflare.com/argotunnel for initial setup.
     # Only the standby needs curl and a shell to start and stop its connector.
     argo-fallback:
-        profiles: [argo-fallback, fallback-only]
+        profiles: [argo-fallback, archivebox-server-standby]
         build:
             context: ./hub
             dockerfile_inline: |

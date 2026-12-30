@@ -24,8 +24,8 @@ ROOT = Path(__file__).resolve().parents[2]
         ("archivebox-server,postgres", "archivebox argo watchtower postgres etcd"),
         ("archivebox-server", "archivebox argo watchtower"),
         (
-            "fallback-only,postgres,failback",
-            "archivebox argo-fallback watchtower postgres etcd failback",
+            "archivebox-server-standby,postgres,postgresql-standby",
+            "archivebox argo-fallback watchtower postgres etcd postgresql-standby",
         ),
         (
             "archivebox-server,postgres,hub,tlsnotary-public",
@@ -41,8 +41,8 @@ ROOT = Path(__file__).resolve().parents[2]
             "archivebox watchtower argo postgres etcd archivebox-chat-bot argo-chatbot",
         ),
         (
-            "fallback-only,postgres,failback,hub,peers,gatus,status,live",
-            "archivebox watchtower argo-fallback postgres etcd failback hub nginx argo-status archivebox-live argo-live",
+            "archivebox-server-standby,postgres,postgresql-standby,hub,peers,gatus,status,live",
+            "archivebox watchtower argo-fallback postgres etcd postgresql-standby hub nginx argo-status archivebox-live argo-live",
         ),
         ("patroni", "postgres"),
         ("etcd", "etcd"),

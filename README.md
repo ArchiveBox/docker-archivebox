@@ -16,10 +16,10 @@ For a production deployment, [clone this repository](#initial-setup), copy [.env
 | `archivebox`, `web`, `watchtower` | Run ArchiveBox with workers, run just the web UI and API, or enable automatic updates. Choose one server per collection. |
 | `argo`, `argo-fallback` | ArchiveBox and its Cloudflare connector, always connected or on standby. Add `watchtower` for automatic updates. |
 | `archivebox-server` | ArchiveBox, the shared Cloudflare tunnel, and automatic updates |
-| `fallback-only` | ArchiveBox and automatic updates, with the tunnel active during an outage |
+| `archivebox-server-standby` | ArchiveBox and automatic updates, with the tunnel active during an outage |
 | `web-only` | Web UI, API, and automatic updates. Add `caddy` for HTTPS. |
 | `postgres` | [PostgreSQL with Patroni](docker-compose.postgres.yml) and [etcd](docker-compose.etcd.yml). Select `patroni` or `etcd` to run either separately. |
-| `failback` | Return PostgreSQL leadership to the preferred node. Enable on one host. |
+| `postgresql-standby` | Return PostgreSQL leadership to the preferred node. Enable on one host. |
 | `chatbot` or `chatbot-public` | Chat Bot alone or with its public tunnel |
 | `hub` | All installed Hub plugins. Append names such as `hub,gatus,favicon` to run a subset. |
 | `hub,tlsnotary-public` | TLSNotary gateway, private verifier, signing key and the plugin's public tunnel. Use `hub,tlsnotary` for the verifier without the tunnel. |
@@ -31,8 +31,8 @@ Choose a row for a fresh installation. Set `COMPOSE_PROFILES` separately on each
 | --- | --- | --- | --- | --- |
 | 1 | `archivebox,watchtower` | | | |
 | 2 | `archivebox-server,postgres` | `archivebox-server` | | |
-| 3 | `archivebox-server,postgres` | `archivebox-server,postgres` | `fallback-only,postgres,failback` | |
-| 4 | `archivebox-server,postgres,chatbot-public` | `archivebox-server,postgres,hub,tlsnotary-public` | `fallback-only,postgres,failback,hub,peers,gatus,status,live` | `web-only,caddy` |
+| 3 | `archivebox-server,postgres` | `archivebox-server,postgres` | `archivebox-server-standby,postgres,postgresql-standby` | |
+| 4 | `archivebox-server,postgres,chatbot-public` | `archivebox-server,postgres,hub,tlsnotary-public` | `archivebox-server-standby,postgres,postgresql-standby,hub,peers,gatus,status,live` | `web-only,caddy` |
 
 1. **One host** can use SQLite and local storage. For public access through Cloudflare, replace `archivebox,watchtower` with `archivebox-server` and set up the tunnel below.
 2. **On each cluster host**, install [Tailscale](https://tailscale.com/download/linux), run `sudo tailscale up` and set `NODE_IP` to the output of `tailscale ip -4`. Give each host its own `ARCHIVEBOX_MACHINE_ID` and data directory. Use the same PostgreSQL database and shared snapshot storage on every node. Allow clients to reach TCP 15432 on the database hosts. Allow those hosts to reach each other on TCP 2379, 2380, 8008 and 15432.
@@ -208,7 +208,7 @@ docker compose up -d --build --wait
 ```
 
 - Set `COMPOSE_PROFILES=hub` to run all installed Hub plugins, or append plugin names to select a subset. For example, `COMPOSE_PROFILES=hub,gatus,favicon` runs the dashboard and favicon service.
-- Combine Hub with one ArchiveBox role in the same `.env`. For example, use `COMPOSE_PROFILES=archivebox,hub,gatus` for a local server, or `COMPOSE_PROFILES=archivebox-server,hub,gatus,favicon` for a primary replica. Use `fallback-only` for a standby or `web-only` for the UI and API.
+- Combine Hub with one ArchiveBox role in the same `.env`. For example, use `COMPOSE_PROFILES=archivebox,hub,gatus` for a local server, or `COMPOSE_PROFILES=archivebox-server,hub,gatus,favicon` for a primary replica. Use `archivebox-server-standby` for a standby or `web-only` for the UI and API.
 - Replace `hub.archivebox.io` with the hub's hostname and point DNS at the server.
 - Open TCP **80**, **443**, and the enabled service ports; the proxy’s WireGuard listener additionally uses **UDP 5787**.
 - Allow at least **4 GiB RAM** for TLSNotary plus the OS; inference models need additional memory and disk.
