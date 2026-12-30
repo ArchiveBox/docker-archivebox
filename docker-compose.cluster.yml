@@ -74,10 +74,31 @@ services:
         volumes:
             - /var/run/docker.sock:/var/run/docker.sock
 
-    # Download cert.pem from https://dash.cloudflare.com/argotunnel
-    # The primary and fallback join the same tunnel without rewriting DNS.
-    argo: &argo
+    # Download cert.pem from https://dash.cloudflare.com/argotunnel to create the tunnel.
+    # Copy its tunnel.json to each replica so they join the same tunnel without changing DNS.
+    argo:
         profiles: [tunnel, full-primary-replica]
+        image: cloudflare/cloudflared:2026.10.0
+        depends_on: &archivebox-ready
+            archivebox:
+                condition: service_healthy
+        command: >-
+            tunnel --no-autoupdate --protocol http2 --metrics 0.0.0.0:20241
+            --url http://archivebox:5797 run --credentials-file /etc/cloudflared/tunnel.json ${TUNNEL_ID:-}
+        volumes: &tunnel-credentials
+            - type: bind
+              source: ${TUNNEL_CREDENTIALS:-./etc/cloudflared/tunnel.json}
+              target: /etc/cloudflared/tunnel.json
+              read_only: true
+              bind: {create_host_path: false}
+        cpus: 1
+        mem_limit: 256m
+        restart: unless-stopped
+
+    # Download cert.pem from https://dash.cloudflare.com/argotunnel for initial setup.
+    # Only the standby needs curl and a shell to start and stop its connector.
+    argo-fallback:
+        profiles: [fallback-only]
         build:
             context: .
             dockerfile_inline: |
@@ -86,32 +107,36 @@ services:
                 COPY --from=cloudflared /usr/local/bin/cloudflared /usr/local/bin/
         user: "65532:65532"
         init: true
-        depends_on:
-            archivebox:
-                condition: service_healthy
-        entrypoint: ["/bin/sh", "/archivebox-tunnel.sh"]
-        command: [primary]
-        environment:
-            TUNNEL_ID: ${TUNNEL_ID:-}
-        volumes:
-            - ./archivebox-tunnel.sh:/archivebox-tunnel.sh:ro
-            - ${TUNNEL_CERT:-./etc/cloudflared/cert.pem}:/etc/cloudflared/cert.pem:ro
+        depends_on: *archivebox-ready
+        network_mode: host
+        volumes: *tunnel-credentials
         cpus: 1
         mem_limit: 256m
         restart: unless-stopped
-
-    # Download cert.pem from https://dash.cloudflare.com/argotunnel
-    argo-fallback:
-        <<: *argo
-        profiles: [fallback-only]
-        network_mode: host
-        command: [fallback]
         environment:
-            TUNNEL_ID: ${TUNNEL_ID:-}
             TUNNEL_PRIMARY_URLS: ${TUNNEL_PRIMARY_URLS:-}
             TUNNEL_PUBLIC_URL: ${TUNNEL_PUBLIC_URL:-}
             ARCHIVEBOX_ADMIN_HOST: ${ARCHIVEBOX_ADMIN_HOST:-localhost}
             ARCHIVEBOX_PORT: ${ARCHIVEBOX_PORT:-15797}
+        # Five checks 15s apart span a full minute. Once serving, the public
+        # URL can reach us, so only the private checks can establish recovery.
+        entrypoint:
+            - /bin/sh
+            - -ec
+            - |
+                ready() { [ "$$(curl -fsS --noproxy '*' -m 3 "$$@" 2>/dev/null)" = OK ]; }
+                pid= checks=0; while sleep 15; do
+                    up= down=; for url in $${TUNNEL_PRIMARY_URLS:?}; do ready "$$url/health/" && up=1 || down=1; done
+                    if [ "$$pid" ]; then kill -0 "$$pid" || exit 1; [ -z "$$down" ] || { checks=0; continue; }
+                    elif [ "$$up" ] || ready "$${TUNNEL_PUBLIC_URL:?}/health/"; then checks=0; continue; fi
+                    checks=$$((checks+1)); [ "$$checks" -ge 5 ] || continue
+                    if [ "$$pid" ]; then kill "$$pid"; wait "$$pid" || :; pid= checks=0; continue; fi
+                    ready -H "Host: $$ARCHIVEBOX_ADMIN_HOST" "http://127.0.0.1:$$ARCHIVEBOX_PORT/ready/" && { "$$@" & pid=$$!; checks=0; }
+                done
+            - --
+        command: >-
+            cloudflared tunnel --no-autoupdate --protocol http2 --metrics 127.0.0.1:20241
+            --url http://127.0.0.1:${ARCHIVEBOX_PORT:-15797} run --credentials-file /etc/cloudflared/tunnel.json ${TUNNEL_ID:-}
 
     # Only report a primary as available if its app and tunnel are both ready.
     health:
