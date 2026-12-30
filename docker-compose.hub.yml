@@ -5,7 +5,7 @@ services:
     build:
       context: ./hub
       args:
-        ABX_PLUGINS_REF: ${ABX_PLUGINS_REF:-563ee1a476d912a9ba5ab3fd6e49ae39ddff58dc}
+        ABX_PLUGINS_REF: ${ABX_PLUGINS_REF:-71991e688cd0342e092039f78099fcfb88541205}
     restart: unless-stopped
     init: true
     # Keep database and storage credentials out of the Hub environment.
