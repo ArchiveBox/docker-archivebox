@@ -12,6 +12,7 @@ import shutil
 import signal
 import subprocess
 import threading
+import time
 from urllib.parse import urlsplit
 from urllib.request import urlopen
 
@@ -159,10 +160,13 @@ def discover(
         if plugin not in selected:
             continue
         # Select plugins before Compose interpolates required credentials.
-        # A plugin's own profile enables its services together; other profiles
-        # remain standalone deployment choices (e.g. TLSNotary's cloudflared).
+        # Scope optional profiles to their plugin so publishing a single
+        # tunnel never enables every plugin's "public" services.
+        enabled = {plugin} | {
+            p.removeprefix(plugin + "-") for p in profiles if p.startswith(plugin + "-")
+        }
         if not any(
-            not s.get("profiles") or plugin in s["profiles"]
+            not s.get("profiles") or enabled.intersection(s["profiles"])
             for s in raw["services"].values()
         ):
             continue
@@ -199,7 +203,9 @@ def discover(
                     raise ValueError(f"Duplicate {kind} name: {name}")
                 combined[kind][name] = value
         for name, service in config["services"].items():
-            if service.get("profiles") and plugin not in service["profiles"]:
+            if service.get("profiles") and not enabled.intersection(
+                service["profiles"]
+            ):
                 continue
             service.pop("profiles", None)
             if prepare:
@@ -471,8 +477,18 @@ def start() -> None:
         for item in endpoints:
             verb = "listening on" if item["port"] else "available at"
             print(f"    + {item['title']} {verb} {item['url']}", flush=True)
-        while not stop.wait(12 * 60 * 60):
-            if mode == "letsencrypt":
+        # Watchtower updates the runtime. Its guest disk is a separate CI
+        # artifact, published by digest after the matching dev promotion.
+        live = "live" in os.environ.get("COMPOSE_PROFILES", "").split(",")
+        renewal = time.monotonic() + 12 * 60 * 60
+        while not stop.is_set():
+            if live:
+                try:
+                    run(["bash", "/app/update-image.sh", str(data / "archivebox-live")])
+                except subprocess.CalledProcessError as error:
+                    print(f"ArchiveBox Live update failed: {error}", flush=True)
+            if mode == "letsencrypt" and time.monotonic() >= renewal:
+                renewal = time.monotonic() + 12 * 60 * 60
                 # A failed renewal must not take healthy services offline.
                 try:
                     run(
@@ -494,6 +510,7 @@ def start() -> None:
                         f"Certificate renewal failed: {error}; existing services remain running",
                         flush=True,
                     )
+            stop.wait(300 if live else 12 * 60 * 60)
     finally:
         (data / "ready").unlink(missing_ok=True)
         run(children + ["down"])

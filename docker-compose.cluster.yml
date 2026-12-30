@@ -25,6 +25,9 @@ services:
             com.centurylinklabs.watchtower.scope: "${COMPOSE_PROJECT_NAME}"
         volumes:
             - ${ARCHIVEBOX_DATA_DIR:-./data}:/data
+        configs:
+            - source: pg_service
+              target: /etc/pg_service.conf
         environment: &archivebox-env
             BASE_URL:
             PUID:
@@ -33,8 +36,8 @@ services:
             SEARCH_BACKEND_SONIC_PASSWORD:
             ALLOWED_HOSTS:
             CSRF_TRUSTED_ORIGINS:
-            PGSERVICE:
-            PGSERVICEFILE:
+            PGSERVICE: archivebox
+            PGSERVICEFILE: /etc/pg_service.conf
             SERVER_SECURITY_MODE: safe-subdomains-fullreplay
             PERMISSIONS: ${PERMISSIONS:-public}
             PUBLIC_ADD_VIEW: "False"
@@ -68,13 +71,9 @@ services:
         mem_limit: ${ARCHIVEBOX_MEM_LIMIT:-0}
         memswap_limit: ${ARCHIVEBOX_MEMSWAP_LIMIT:-0}
         logging: {driver: local}
-        volumes:
-            - ${ARCHIVEBOX_DATA_DIR:-./data}:/data
-            - ${TLS_DIR:-./tls}/ca.crt:/etc/archivebox-ca.crt:ro
         environment:
             <<: *archivebox-env
             SERVER_SECURITY_MODE: safe-onedomain-nojsreplay
-            PGSSLROOTCERT: /etc/archivebox-ca.crt
             PGAPPNAME: ${ARCHIVEBOX_MACHINE_ID:-archivebox}
             WEB_CONCURRENCY:
             MALLOC_ARENA_MAX:
@@ -206,6 +205,15 @@ volumes:
     caddy_config:
 
 configs:
+    # libpq applies these to established sockets. connect_timeout alone
+    # cannot detect a lost database route after a successful connection.
+    pg_service:
+        content: |
+            [archivebox]
+            tcp_user_timeout=15000
+            keepalives_idle=10
+            keepalives_interval=5
+            keepalives_count=3
     caddy:
         content: |
             {

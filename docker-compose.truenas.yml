@@ -3,6 +3,10 @@ x-dns: &dns
     dns: [1.1.1.1, 1.0.0.1]
 
 services:
+    # TrueNAS owns ports 80 and 443. The tunnel reaches its service
+    # over Docker's network without publishing ports on the NAS.
+    nginx:
+        ports: !reset []
     archivebox:
         <<: *dns
         # TrueNAS supplies a fixed include list instead of reading COMPOSE_FILE.
@@ -18,8 +22,6 @@ services:
             PUID: "${PUID:?Set PUID}"
             ALLOWED_HOSTS: "${ALLOWED_HOSTS:?Set ALLOWED_HOSTS}"
             CSRF_TRUSTED_ORIGINS: "${CSRF_TRUSTED_ORIGINS:?Set CSRF_TRUSTED_ORIGINS}"
-            PGSERVICE: "${PGSERVICE:?Set PGSERVICE}"
-            PGSERVICEFILE: "${PGSERVICEFILE:?Set PGSERVICEFILE}"
             ARCHIVEBOX_MACHINE_ID: "${ARCHIVEBOX_MACHINE_ID:?Set ARCHIVEBOX_MACHINE_ID}"
             ARCHIVEBOX_DATABASE_ENGINE: "${ARCHIVEBOX_DATABASE_ENGINE:?Set ARCHIVEBOX_DATABASE_ENGINE}"
             ARCHIVEBOX_DATABASE_HOST: "${ARCHIVEBOX_DATABASE_HOST:?Set ARCHIVEBOX_DATABASE_HOST}"

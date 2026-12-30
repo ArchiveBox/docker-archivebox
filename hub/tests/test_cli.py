@@ -52,6 +52,14 @@ def test_production_profiles(profiles, expected):
     )
     services = config["services"]
     assert set(services) == set(expected.split())
+    for name in {"archivebox", "web"} & services.keys():
+        app = services[name]
+        assert app["environment"]["PGSERVICEFILE"] == "/etc/pg_service.conf"
+        assert app["configs"] == [
+            {"source": "pg_service", "target": "/etc/pg_service.conf"}
+        ]
+        assert "tcp_user_timeout=15000" in config["configs"]["pg_service"]["content"]
+        assert "PGSSLROOTCERT" not in app["environment"]
     if "hub" in services:
         hub = services["hub"]
         assert Path(hub["build"]["context"]) == ROOT / "hub"
@@ -79,6 +87,17 @@ def test_cluster_profiles_select_only_requested_plugins(tmp_path):
     assert {e["plugin"] for e in json.loads(result.stdout)} == {"favicon", "gatus"}
     config = json.loads((tmp_path / "hub/data/compose.json").read_text())
     assert config["networks"]["default"]["name"] == "archivebox-node_hub"
+
+
+def test_tlsnotary_public_profile(tmp_path):
+    result = generate(
+        tmp_path, COMPOSE_PROFILES="full-primary-replica,hub,tlsnotary,tlsnotary-public"
+    )
+    assert result.returncode == 0, result.stderr
+    services = json.loads((tmp_path / "hub/data/compose.json").read_text())["services"]
+    assert set(services) == {"signing-key", "gateway", "verifier", "cloudflared"}
+    assert "gateway" in services["cloudflared"]["depends_on"]
+    assert "ports" not in services["verifier"]
 
 
 def generate(tmp_path, **settings):

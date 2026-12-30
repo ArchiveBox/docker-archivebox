@@ -5,7 +5,7 @@ services:
     build:
       context: ./hub
       args:
-        ABX_PLUGINS_REF: ${ABX_PLUGINS_REF:-9b2c63e6}
+        ABX_PLUGINS_REF: ${ABX_PLUGINS_REF:-563ee1a476d912a9ba5ab3fd6e49ae39ddff58dc}
     restart: unless-stopped
     init: true
     # Keep database and storage credentials out of the Hub environment.
@@ -32,15 +32,15 @@ services:
       HUB_BASE_URL: ${HUB_BASE_URL:-}
       COMPOSE_PROJECT_NAME: ${COMPOSE_PROJECT_NAME}
       COMPOSE_PROFILES: ${COMPOSE_PROFILES:-}
-      HUB_ROOT: ${PWD}
-      PWD: ${PWD}
+      HUB_ROOT: ${HUB_ROOT:-${PWD}}
+      PWD: ${HUB_ROOT:-${PWD}}
       ACME_EMAIL: ${ACME_EMAIL:-letsencrypt@archivebox.io}
     # The controller calls Compose through the host socket. Keep plugin bind
     # paths identical inside and outside it without mounting the collection.
-    working_dir: ${PWD}
+    working_dir: ${HUB_ROOT:-${PWD}}
     volumes:
-      - ./hub/data:${PWD}/hub/data
-      - ./docker-compose.hub.yml:${PWD}/docker-compose.hub.yml:ro
+      - ./hub/data:${HUB_ROOT:-${PWD}}/hub/data
+      - ./docker-compose.hub.yml:${HUB_ROOT:-${PWD}}/docker-compose.hub.yml:ro
       - /var/run/docker.sock:/var/run/docker.sock
     healthcheck:
       test: [CMD, archivebox-hub, ready]
@@ -84,13 +84,14 @@ services:
     image: ghcr.io/archivebox/archivebox-unkernel:runtime
     labels:
       com.centurylinklabs.watchtower.enable: "true"
+      com.centurylinklabs.watchtower.scope: "${COMPOSE_PROJECT_NAME}"
     restart: unless-stopped
     init: true
     environment:
       ARCHIVEBOX_ORIGIN: ${ARCHIVEBOX_ORIGIN:-}
     volumes:
-      - ${ARCHIVEBOX_LIVE_DIR:-./hub/data/archivebox-live}/runtime:/srv/guest:ro
-      - ${ARCHIVEBOX_LIVE_DIR:-./hub/data/archivebox-live}/artifacts:/srv/runtime/artifacts:ro
+      - ./hub/data/archivebox-live/runtime:/srv/guest:ro
+      - ./hub/data/archivebox-live/artifacts:/srv/runtime/artifacts:ro
     read_only: true
     tmpfs:
       - /tmp
