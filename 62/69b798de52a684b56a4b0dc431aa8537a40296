@@ -1,0 +1,50 @@
+hub/archivebox_hub/cli.py
+  s_eeff9a43a5d551::t_35f7e527fc39bd 45-46,70,125
+  s_eeff9a43a5d551::t_9bdfda97e8a6b7 134-145,152
+  s_eeff9a43a5d551::t_68c38c50ca952b 156,309,317,402,411,464,519-520
+hub/tests/test_cli.py
+  s_eeff9a43a5d551::t_ba2e2b3b7459a6 13-40,56,80,136
+  s_eeff9a43a5d551::t_4664f2976f6cd1 41-55,57-79,81,88,117,127,138,142,155,161,169,187,193,202,213,225,227,249,258,276,292,301,305,315
+docker-compose.cluster.yml
+  s_eeff9a43a5d551::t_b25ef55ff55e10 6,27,31-33,66,72,85-87
+  s_eeff9a43a5d551::t_35f7e527fc39bd 1
+  s_eeff9a43a5d551::t_108cc77a0a8631 92,139,184,198
+.env.example
+  s_eeff9a43a5d551::t_35f7e527fc39bd 81,83-88,90-98,100-115
+  s_eeff9a43a5d551::t_b25ef55ff55e10 4-5,8-11,31,50,55,64,66,82,89,99
+  s_eeff9a43a5d551::t_44112a6bdfecbb 116-131
+docker-compose.hub.yml
+  s_eeff9a43a5d551::t_35f7e527fc39bd 1-2,5-12,15,17-35,38-46,49-95,97-110,112-134,136-141
+  s_eeff9a43a5d551::t_b25ef55ff55e10 3-4,13-14,16,36-37,47-48,96,111,135
+  s_eeff9a43a5d551::t_29d02a559d4e06 145,153,158,160
+.gitignore
+  s_eeff9a43a5d551::t_63dd35b934783c 5-20
+README.md
+  s_eeff9a43a5d551::t_e36b274c987dc4 3,7,12-27,34,154-539
+docker-compose.etcd.yml
+  s_eeff9a43a5d551::t_35da06816b5dff 1-38
+docker-compose.postgres.yml
+  s_eeff9a43a5d551::t_d3652f4d819339 1-165
+docker-compose.sonic-shared-with-lan.yml
+  s_eeff9a43a5d551::t_2e21804acefd33 4-6
+docker-compose.yml
+  s_eeff9a43a5d551::t_05baf24129aa54 3,28
+hub/archivebox_hub/static/index.html
+  s_eeff9a43a5d551::t_2f8e72d714bc20 21
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "6269b798de52a684b56a4b0dc431aa8537a40296",
+  "prompts": {},
+  "sessions": {
+    "s_eeff9a43a5d551": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b9b3-db92-77c2-951e-24d23c5317cb",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Nick Sweeting <git@sweeting.me>"
+    }
+  }
+}
