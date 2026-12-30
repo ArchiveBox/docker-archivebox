@@ -1,0 +1,35 @@
+.env.example
+  s_eeff9a43a5d551::t_8940af15d31c8d 103-104
+README.md
+  s_eeff9a43a5d551::t_7a9b887aab852b 17,40,471
+docker-compose.chatbot.yml
+  s_eeff9a43a5d551::t_419c7a1a2ccab2 18
+docker-compose.cluster.yml
+  s_eeff9a43a5d551::t_500346c2e39e8d 6,117-118,138-139,189
+docker-compose.hub.yml
+  s_eeff9a43a5d551::t_56e9139918779f 115,136
+docker-compose.postgres.yml
+  s_eeff9a43a5d551::t_133e403cbff642 123
+docker-compose.truenas.yml
+  s_eeff9a43a5d551::t_1b6fe61ffd5341 44
+hub/tests/test_cli.py
+  s_eeff9a43a5d551::t_7e69f73981a11a 22-28,31,35,37,44,48
+postgresql-standby.sh
+  s_eeff9a43a5d551::t_a016065bd3e203 35
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "feddc438b5019758750858ce8a8c40416c763abe",
+  "prompts": {},
+  "sessions": {
+    "s_eeff9a43a5d551": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b9b3-db92-77c2-951e-24d23c5317cb",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Nick Sweeting <git@sweeting.me>"
+    }
+  }
+}
