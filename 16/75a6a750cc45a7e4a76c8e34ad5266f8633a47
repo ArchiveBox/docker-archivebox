@@ -1,0 +1,37 @@
+docker-compose.cluster.yml
+  s_eeff9a43a5d551::t_07f8ded36b7741 28-30,39-40,208-216
+hub/tests/test_cli.py
+  s_eeff9a43a5d551::t_a24740d8d2ebfe 55-62,92-95
+  s_eeff9a43a5d551::t_d2ad01bdcafa12 96-102
+hub/archivebox_hub/cli.py
+  s_eeff9a43a5d551::t_07f8ded36b7741 163-167,169,206
+  s_eeff9a43a5d551::t_a68019dbaf4848 15,480-489,491
+  s_eeff9a43a5d551::t_228827625b3513 207-208,490,513
+hub/update-image.sh
+  s_eeff9a43a5d551::t_a68019dbaf4848 1-119
+.env.example
+  s_eeff9a43a5d551::t_07f8ded36b7741 29,109-110
+docker-compose.hub.yml
+  s_eeff9a43a5d551::t_a68019dbaf4848 35-36,40,42-43,87,93-94
+  s_eeff9a43a5d551::t_f651927bfc7fdb 8
+docker-compose.truenas.yml
+  s_eeff9a43a5d551::t_07f8ded36b7741 6-9
+hub/Dockerfile
+  s_eeff9a43a5d551::t_97a7f1b6265185 7-8
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "1675a6a750cc45a7e4a76c8e34ad5266f8633a47",
+  "prompts": {},
+  "sessions": {
+    "s_eeff9a43a5d551": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b9b3-db92-77c2-951e-24d23c5317cb",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Nick Sweeting <git@sweeting.me>"
+    }
+  }
+}
