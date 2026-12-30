@@ -5,8 +5,6 @@ services:
         stop_grace_period: 90s
         shm_size: 1gb
         hostname: ${ARCHIVEBOX_MACHINE_ID:-archivebox}
-        # The fallback monitor reaches the node through host loopback so its
-        # primary probes use the host's private Tailscale routes.
         ports:
             - "127.0.0.1:${ARCHIVEBOX_PORT:-15797}:5797"
         healthcheck:
@@ -24,7 +22,6 @@ services:
         volumes:
             - ./data:/data
         # Only the node sharing its local index needs these credentials.
-        # The TCP proxy never receives the password.
         env_file:
             - path: ./sonic.env
               required: false
@@ -83,7 +80,7 @@ services:
             archivebox:
                 condition: service_healthy
         command: >-
-            tunnel --no-autoupdate --protocol http2 --metrics 0.0.0.0:20241
+            tunnel --no-autoupdate --protocol http2
             --url http://archivebox:5797 run --credentials-file /etc/cloudflared/tunnel.json ${TUNNEL_ID:-}
         volumes: &tunnel-credentials
             - type: bind
@@ -108,62 +105,34 @@ services:
         user: "65532:65532"
         init: true
         depends_on: *archivebox-ready
-        network_mode: host
         volumes: *tunnel-credentials
         cpus: 1
         mem_limit: 256m
         restart: unless-stopped
         environment:
-            TUNNEL_PRIMARY_URLS: ${TUNNEL_PRIMARY_URLS:-}
             TUNNEL_PUBLIC_URL: ${TUNNEL_PUBLIC_URL:-}
             ARCHIVEBOX_ADMIN_HOST: ${ARCHIVEBOX_ADMIN_HOST:-localhost}
-            ARCHIVEBOX_PORT: ${ARCHIVEBOX_PORT:-15797}
-        # Five checks 15s apart span a full minute. Once serving, the public
-        # URL can reach us, so only the private checks can establish recovery.
+            ARCHIVEBOX_MACHINE_ID: ${ARCHIVEBOX_MACHINE_ID:-}
+        # Five samples 15s apart span at least a minute. During takeover the
+        # public endpoint can return our own response. Only another ready
+        # node counts towards recovery, and a failed request resets the count.
         entrypoint:
             - /bin/sh
             - -ec
             - |
-                ready() { [ "$$(curl -fsS --noproxy '*' -m 3 "$$@" 2>/dev/null)" = OK ]; }
-                pid= checks=0; while sleep 15; do
-                    up= down=; for url in $${TUNNEL_PRIMARY_URLS:?}; do ready "$$url/health/" && up=1 || down=1; done
-                    if [ "$$pid" ]; then kill -0 "$$pid" || exit 1; [ -z "$$down" ] || { checks=0; continue; }
-                    elif [ "$$up" ] || ready "$${TUNNEL_PUBLIC_URL:?}/health/"; then checks=0; continue; fi
+                pid='' checks=0; while sleep 15; do
+                    if node=$$(curl -fs -m 3 -o /dev/null -w '%header{x-archivebox-node}' "$${TUNNEL_PUBLIC_URL:?}/ready/"); then [ "$$node" ] || continue; else node=; fi
+                    if [ "$$pid" ]; then kill -0 "$$pid" || exit 1; [ "$$node" = "$${ARCHIVEBOX_MACHINE_ID:?}" ] && continue
+                        [ "$$node" ] || { checks=0; continue; }
+                    elif [ "$$node" ]; then checks=0; continue; fi
                     checks=$$((checks+1)); [ "$$checks" -ge 5 ] || continue
-                    if [ "$$pid" ]; then kill "$$pid"; wait "$$pid" || :; pid= checks=0; continue; fi
-                    ready -H "Host: $$ARCHIVEBOX_ADMIN_HOST" "http://127.0.0.1:$$ARCHIVEBOX_PORT/ready/" && { "$$@" & pid=$$!; checks=0; }
+                    if [ "$$pid" ]; then kill "$$pid"; wait "$$pid" || :; pid='' checks=0; continue; fi
+                    curl -fs -m 3 -H "Host: $$ARCHIVEBOX_ADMIN_HOST" http://archivebox:5797/ready/ | grep -qx OK && { "$$@" & pid=$$!; checks=0; }
                 done
             - --
         command: >-
             cloudflared tunnel --no-autoupdate --protocol http2 --metrics 127.0.0.1:20241
-            --url http://127.0.0.1:${ARCHIVEBOX_PORT:-15797} run --credentials-file /etc/cloudflared/tunnel.json ${TUNNEL_ID:-}
-
-    # Only report a primary as available if its app and tunnel are both ready.
-    health:
-        profiles: [full-primary-replica]
-        image: haproxy:3.2-alpine
-        restart: unless-stopped
-        ports:
-            - "${NODE_IP:-127.0.0.1}:5799:5799"
-        configs:
-            - source: health
-              target: /usr/local/etc/haproxy/haproxy.cfg
-
-    # Profiles can publish a service, but cannot add a port to a running
-    # ArchiveBox service. Keep the index inside ArchiveBox and expose only
-    # this TCP listener on the selected private address.
-    sonic-proxy:
-        profiles: [sonic-shared-with-lan]
-        image: haproxy:3.2-alpine
-        restart: unless-stopped
-        depends_on:
-            archivebox:
-                condition: service_healthy
-        ports:
-            - "${NODE_IP:-127.0.0.1}:1491:1491"
-        configs:
-            - source: sonic
-              target: /usr/local/etc/haproxy/haproxy.cfg
+            --url http://archivebox:5797 run --credentials-file /etc/cloudflared/tunnel.json ${TUNNEL_ID:-}
 
     archivebox-chat-bot:
         profiles: [chatbot, chatbot-public]
@@ -309,66 +278,6 @@ services:
             start_period: 60s
 
 configs:
-    sonic:
-        content: |
-            global
-                maxconn 64
-                nbthread 1
-            resolvers docker
-                nameserver dns 127.0.0.11:53
-                hold valid 5s
-                hold nx 5s
-            listen sonic
-                mode tcp
-                bind :1491
-                timeout connect 2s
-                timeout client 60s
-                timeout server 60s
-                server sonic archivebox:1491 check resolvers docker init-addr none resolve-prefer ipv4
-
-    health:
-        content: |
-            global
-                log stdout format raw local0
-                maxconn 32
-                nbthread 1
-
-            defaults
-                log global
-                mode http
-                option log-health-checks
-                timeout connect 2s
-                timeout client 4s
-                timeout server 4s
-                default-server inter 5s fall 1 rise 1 init-state fully-down resolvers docker init-addr none resolve-prefer ipv4
-
-            # Watchtower can change either container's address during an update.
-            resolvers docker
-                nameserver dns 127.0.0.11:53
-                hold valid 5s
-                hold nx 5s
-
-            frontend health
-                bind :5799
-                # Only report readiness on the private Tailscale address. Never proxy an incoming request.
-                http-request deny unless { path /health/ } { method GET }
-                http-request return status 503 content-type text/plain string unavailable if { nbsrv(archivebox) eq 0 }
-                http-request return status 503 content-type text/plain string unavailable if { nbsrv(argo) eq 0 }
-                http-request return status 200 content-type text/plain string OK
-
-            backend archivebox
-                option httpchk
-                http-check send meth GET uri /ready/ ver HTTP/1.1 hdr Host ${ARCHIVEBOX_ADMIN_HOST:-localhost}
-                http-check expect status 200
-                http-check expect string OK
-                server archivebox archivebox:5797 check
-
-            backend argo
-                option httpchk
-                http-check send meth GET uri /ready ver HTTP/1.1 hdr Host localhost
-                http-check expect status 200
-                server argo argo:20241 check
-
     postgresql:
         content: |
             shared_buffers = '384MB'

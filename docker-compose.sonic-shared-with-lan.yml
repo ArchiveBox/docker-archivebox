@@ -1,0 +1,5 @@
+# Publish the built-in index only on the selected private interface.
+services:
+    archivebox:
+        ports:
+            - "${NODE_IP:?Set NODE_IP to the private address}:1491:1491"

@@ -47,8 +47,6 @@ services:
             com.centurylinklabs.watchtower.scope: "${COMPOSE_PROJECT_NAME}"
             com.centurylinklabs.watchtower.depends-on: "${COMPOSE_PROJECT_NAME}-archivebox-1"
             com.centurylinklabs.watchtower.no-pull: "true"
-    health:
-        <<: *dns
     watchtower:
         <<: *dns
         command: --enable-lifecycle-hooks --scope ${COMPOSE_PROJECT_NAME} --cleanup --interval 90 --stop-timeout 90s

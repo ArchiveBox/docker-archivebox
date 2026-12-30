@@ -50,25 +50,15 @@ if (( now - repos_cached >= repos_interval )); then
     repos_pid=$!
 fi
 
-# The two public nodes have independent updaters. Their private readiness
-# endpoints check both ArchiveBox and its tunnel, but only the public response
-# identifies which revision actually served the request. Never infer either
-# revision from the registry or from the local standby container.
-nodes=$(jq -n --arg deployed "$deployed" --arg version "$version" --arg health "$health" --argjson now "$now" \
-    '{lime:{},lemon:{},cabbage:{deployed:$deployed,version:$version,health:$health,observed_at:$now}}')
-for host in lime lemon; do
-    state=unknown
-    if code=$(curl -sS --max-time 3 -o /dev/null -w '%{http_code}' "http://$host:5799/health/"); then
-        if [[ $code == 200 ]]; then state=healthy; else state=unhealthy; fi
-    fi
-    # Load balancing may miss a node in one collection. Keep its timestamp so
-    # the page can distinguish a recent observation from stale information.
-    previous='{}'
-    if [[ -f public/deployment.json ]]; then
-        previous=$(jq -c --arg host "$host" '.nodes[$host] // {}' public/deployment.json)
-    fi
-    nodes=$(jq --arg host "$host" --arg state "$state" --argjson prev "$previous" '.[$host]=$prev+{health:$state}' <<< "$nodes")
-done
+# Public requests can land on the same replica repeatedly. Preserve the last
+# observation for the dashboard's three-minute freshness window.
+previous='{}'
+if [[ -f public/deployment.json ]]; then
+    previous=$(jq -c '.nodes // {}' public/deployment.json)
+fi
+nodes=$(jq -n --arg deployed "$deployed" --arg version "$version" --arg health "$health" --argjson now "$now" --argjson prev "$previous" '
+    def observed: (. // {}) | if $now - (.observed_at // 0) > 180 then .health="unknown" else . end;
+    {lime:($prev.lime|observed),lemon:($prev.lemon|observed),cabbage:{deployed:$deployed,version:$version,health:$health,observed_at:$now}}')
 headers=$(mktemp)
 trap 'rm -f "$headers"' EXIT
 # Read the version from the web UI so a proxy error or a response from
@@ -82,9 +72,9 @@ observe_web_node() {
     release=$(sed -nE 's|.*github.com/ArchiveBox/ArchiveBox/releases/tag/v([0-9.rc]+)".*|\1|p' <<< "$page" | head -1)
     [[ $sha =~ ^[0-9a-f]{40}$ && -n $release ]] || return 1
     nodes=$(jq --arg host "$host" --arg sha "$sha" --arg release "$release" --argjson now "$now" \
-        '.[$host]+={deployed:$sha,version:$release,observed_at:$now}' <<< "$nodes")
+        '.[$host]+={deployed:$sha,version:$release,health:"healthy",observed_at:$now}' <<< "$nodes")
 }
-for attempt in {1..6}; do
+for _ in {1..6}; do
     observe_web_node https://web.archivebox.io lime lemon || continue
     if jq -e --argjson now "$now" '.lime.observed_at==$now and .lemon.observed_at==$now' <<< "$nodes" >/dev/null; then break; fi
 done
