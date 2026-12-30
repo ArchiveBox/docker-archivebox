@@ -34,7 +34,7 @@ ROOT = Path(__file__).resolve().parents[2]
             "archivebox-server,postgres,hub,tlsnotary-public",
             "archivebox archivebox-argo watchtower postgres etcd hub nginx",
         ),
-        ("live", "hub archivebox-live archivebox-live-argo watchtower"),
+        ("live", "hub archivebox-live vm-assets archivebox-live-argo watchtower"),
         ("hub", "hub nginx"),
         ("hub,gatus,archivebox", "hub nginx archivebox"),
         ("web-only,caddy", "web caddy watchtower"),
@@ -45,7 +45,7 @@ ROOT = Path(__file__).resolve().parents[2]
         ),
         (
             "archivebox-server-standby,postgres,postgresql-standby,hub,peers,gatus,status,live",
-            "archivebox watchtower archivebox-argo-standby postgres etcd postgresql-standby hub nginx gatus-argo archivebox-live archivebox-live-argo",
+            "archivebox watchtower archivebox-argo-standby postgres etcd postgresql-standby hub nginx gatus-argo archivebox-live vm-assets archivebox-live-argo",
         ),
         ("patroni", "postgres"),
         ("etcd", "etcd"),
@@ -83,6 +83,13 @@ def test_production_profiles(profiles, expected):
         assert Path(service_file["source"]) == ROOT / "pg_service.conf"
         assert "tcp_user_timeout=15000" in Path(service_file["source"]).read_text()
         assert "PGSSLROOTCERT" not in app["environment"]
+    if "archivebox-live" in services:
+        # Only Caddy should expose the immutable disk parts. No listener
+        # on the host LAN is needed for clients or CI.
+        assets = services["vm-assets"]
+        assert set(assets["networks"]) == {"live"}
+        assert not assets.get("ports")
+        assert any(mount.get("read_only") and mount["target"] == "/etc/nginx/conf.d/default.conf" for mount in assets["volumes"])
     if "hub" in services:
         hub = services["hub"]
         assert Path(hub["build"]["context"]) == ROOT / "hub"

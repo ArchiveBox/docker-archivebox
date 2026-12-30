@@ -108,6 +108,24 @@ services:
         max-file: '2'
     networks: [live]
 
+  # Serve release-backed VM disks on the same network as the Live relay.
+  # Sharing this cache across browser sessions keeps small range reads from
+  # repeatedly following GitHub's signed redirects for a whole disk part.
+  vm-assets:
+    profiles: [live]
+    image: nginx:1.28-alpine
+    restart: unless-stopped
+    networks: [live]
+    mem_limit: 128m
+    cpus: 1.0
+    security_opt: [no-new-privileges:true]
+    volumes:
+      - ./hub/vm-assets.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./hub/data/archivebox-live/vm-assets:/var/cache/nginx
+    logging:
+      driver: json-file
+      options: {max-file: '3', max-size: 20m}
+
   # Keep each connector's generated state across upgrades. Only the account
   # PEM is supplied by the operator, mounted read-only outside that state.
   # Download cert.pem from https://dash.cloudflare.com/argotunnel
