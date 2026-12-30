@@ -1,0 +1,30 @@
+docker-compose.cluster.yml
+  s_eeff9a43a5d551::t_e641765e3630b6 2-5,31,64-102,105,322-331,333-344
+.env.example
+  s_eeff9a43a5d551::t_92d024596abb44 6,26-44
+  s_94b60963166e6e::t_b15445d0386b94 45
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9cbb6025bfe5aad8d9556b8cc65d17d23af58389",
+  "prompts": {},
+  "sessions": {
+    "s_94b60963166e6e": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2bdd6-d92a-7a51-bd9c-c9e0f486305b",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Nick Sweeting <git@sweeting.me>"
+    },
+    "s_eeff9a43a5d551": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b9b3-db92-77c2-951e-24d23c5317cb",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Nick Sweeting <git@sweeting.me>"
+    }
+  }
+}
