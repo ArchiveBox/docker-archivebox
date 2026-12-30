@@ -20,15 +20,15 @@ ArchiveBox users run individual servers that capture and store web pages and pro
 
 ArchiveBox Hub packages these shared components from [abx-plugins](https://github.com/ArchiveBox/abx-plugins) into one deployment. A fleet can use public services where available, or self-host the stack for more privacy and control while each ArchiveBox server keeps its own archives.
 
-[![ArchiveBox Servers A, B, and C connect to one ArchiveBox Hub and its shared plugins.](https://raw.githubusercontent.com/ArchiveBox/archivebox-hub/1d4dc759f9c235a352341b8f312f1c65d3449981/assets/overview.svg)](assets/overview.svg)
+[![ArchiveBox Servers A, B, and C connect to one ArchiveBox Hub and its shared plugins.](assets/overview.svg)](assets/overview.svg)
 
 ## Initial setup
 
 **Linux · Docker Engine · Compose v2.24+ or v5**
 
 ```bash
-git clone https://github.com/ArchiveBox/archivebox-hub /opt/archivebox.hub
-cd /opt/archivebox.hub
+git clone https://github.com/ArchiveBox/docker-archivebox /opt/docker-archivebox
+cd /opt/docker-archivebox/hub
 echo 'HUB_BASE_URL=https://hub.archivebox.io' >> .env
 docker compose up
 ```
@@ -55,7 +55,7 @@ docker compose up
     + ...
 ```
 
-[![Running ArchiveBox Hub homepage and embedded status checks.](https://raw.githubusercontent.com/ArchiveBox/archivebox-hub/51fe8bb9e9bcf27d128add4f8974b86005b87c69/assets/screenshots/hub.jpg)](assets/screenshots/hub.jpg)
+[![Running ArchiveBox Hub homepage and embedded status checks.](assets/screenshots/hub.jpg)](assets/screenshots/hub.jpg)
 
 <sub>Real Docker deployment on `walnut.local`, captured December 3, 2026; plugin deployments are discovered automatically...</sub>
 
@@ -69,7 +69,7 @@ docker compose run --rm --no-deps hub archivebox-hub --version
 
 ### Configuration
 
-Set hub variables in `/opt/archivebox.hub/.env`, then run `docker compose up -d --force-recreate hub nginx`. Start from [.env.example](.env.example).
+Set hub variables in `/opt/docker-archivebox/hub/.env`, then run `docker compose up -d --force-recreate hub nginx`. Start from [.env.example](.env.example).
 
 #### `HUB_BASE_URL`
 
@@ -110,7 +110,7 @@ Set hub variables in `/opt/archivebox.hub/.env`, then run `docker compose up -d 
 
 ## 🔏 `tlsnotary`
 
-[![ArchiveBox captures the website and sends separate attestation requests to the TLSNotary verifier.](https://raw.githubusercontent.com/ArchiveBox/archivebox-hub/1ed006ec71d36855c580dcb343242ae503ed36fa/assets/tlsnotary.svg)](assets/tlsnotary.svg)
+[![ArchiveBox captures the website and sends separate attestation requests to the TLSNotary verifier.](assets/tlsnotary.svg)](assets/tlsnotary.svg)
 
 Get signed attestations of page contents from a shared verifier, with a browser UI for inspecting receipts.
 
@@ -140,7 +140,7 @@ Get signed attestations of page contents from a shared verifier, with a browser 
 
 ## 🧠 `localai`
 
-[![OpenCode sends authenticated inference requests to LocalAI.](https://raw.githubusercontent.com/ArchiveBox/archivebox-hub/1ed006ec71d36855c580dcb343242ae503ed36fa/assets/localai.svg)](assets/localai.svg)
+[![OpenCode sends authenticated inference requests to LocalAI.](assets/localai.svg)](assets/localai.svg)
 
 Host inference for AI capture features and share installed models across a fleet.
 
@@ -168,7 +168,7 @@ Host inference for AI capture features and share installed models across a fleet
 
 ## ⚡ `proxy`
 
-[![ArchiveBox routes through a WireGuard sidecar to the proxy plugin running on ArchiveBox Hub, then to upstream websites.](https://raw.githubusercontent.com/ArchiveBox/archivebox-hub/1ed006ec71d36855c580dcb343242ae503ed36fa/assets/proxy.svg)](assets/proxy.svg)
+[![ArchiveBox routes through a WireGuard sidecar to the proxy plugin running on ArchiveBox Hub, then to upstream websites.](assets/proxy.svg)](assets/proxy.svg)
 
 Share a cache to reduce repeated upstream requests, or route capture traffic through the proxy’s WireGuard listener on the hub.
 
@@ -206,7 +206,7 @@ HTTPS_PROXY=http://127.0.0.1:5785 curl --cacert proxy-ca.pem https://news.ycombi
 
 ## 🔎 `search_backend_sonic`
 
-[![Sonic client connects through a TCP tunnel to the shared index.](https://raw.githubusercontent.com/ArchiveBox/archivebox-hub/1ed006ec71d36855c580dcb343242ae503ed36fa/assets/search_backend_sonic.svg)](assets/search_backend_sonic.svg)
+[![Sonic client connects through a TCP tunnel to the shared index.](assets/search_backend_sonic.svg)](assets/search_backend_sonic.svg)
 
 Run a shared Sonic full-text index for a fleet of ArchiveBox servers.
 
@@ -222,11 +222,11 @@ Run a shared Sonic full-text index for a fleet of ArchiveBox servers.
 
 ## 📊 `gatus`
 
-[![The browser displays Gatus while Gatus probes hub services and stores history.](https://raw.githubusercontent.com/ArchiveBox/archivebox-hub/1ed006ec71d36855c580dcb343242ae503ed36fa/assets/gatus.svg)](assets/gatus.svg)
+[![The browser displays Gatus while Gatus probes hub services and stores history.](assets/gatus.svg)](assets/gatus.svg)
 
 Show hub service availability and response-time history, with checks generated from the enabled plugins and their advertised URLs.
 
-[![Running Gatus dashboard with real hub service checks.](https://raw.githubusercontent.com/ArchiveBox/archivebox-hub/51fe8bb9e9bcf27d128add4f8974b86005b87c69/assets/screenshots/status.jpg)](assets/screenshots/status.jpg)
+[![Running Gatus dashboard with real hub service checks.](assets/screenshots/status.jpg)](assets/screenshots/status.jpg)
 
 - **Endpoint:** `https://HOST:5780` · [Gatus](https://github.com/TwiN/gatus).
 - Public HTTP services are checked through their advertised URLs; LocalAI and native TCP services get reachability checks. Verify WireGuard with an enrolled peer.
@@ -241,7 +241,7 @@ Show hub service availability and response-time history, with checks generated f
 
 ## 🌐 `tailscale`
 
-[![ArchiveBox shares a local Tailscale sidecar network and routes through the exit node to the Internet.](https://raw.githubusercontent.com/ArchiveBox/archivebox-hub/1ed006ec71d36855c580dcb343242ae503ed36fa/assets/tailscale.svg)](assets/tailscale.svg)
+[![ArchiveBox shares a local Tailscale sidecar network and routes through the exit node to the Internet.](assets/tailscale.svg)](assets/tailscale.svg)
 
 Offer a Tailscale exit node that routes a fleet’s archiving traffic through its host.
 
@@ -290,7 +290,7 @@ services:
 
 ## 🖼️ `favicon`
 
-[![The favicon plugin requests an icon through nginx; besticon fetches example.com/favicon.ico.](https://raw.githubusercontent.com/ArchiveBox/archivebox-hub/1ed006ec71d36855c580dcb343242ae503ed36fa/assets/favicon.svg)](assets/favicon.svg)
+[![The favicon plugin requests an icon through nginx; besticon fetches example.com/favicon.ico.](assets/favicon.svg)](assets/favicon.svg)
 
 Fetch and cache website icons through a self-hosted [besticon](https://github.com/mat/besticon) service instead of using Google’s favicon fallback.
 
@@ -343,35 +343,19 @@ HUB_SERVICE_URLS={"tlsnotary":"https://tlsnotary.archivebox.io","favicon":"https
 
 ### Hosting an ArchiveBox Hub with Cloudflare
 
-- Uncomment `argo` in [docker-compose.yml](docker-compose.yml), based on the checked-in Cabbage configuration.
-- Create tunnel credentials and give root-only services separate hostnames:
+- Download `cert.pem` from [Cloudflare](https://dash.cloudflare.com/argotunnel) for the tunnel hostname's zone. Set the certificate path in `.env`.
+- Enable the `status` or `live` profile in [docker-compose.yml](docker-compose.yml). The [example settings](.env.example) cover both.
 
 ```dotenv
-HUB_BASE_URL=https://hub.example.org
+COMPOSE_PROFILES=status
+HUB_BASE_URL=http://localhost
 HUB_TLS=off
 HUB_BIND=127.0.0.1
-HUB_SERVICE_URLS={"gatus":"https://status.hub.example.org","tlsnotary":"https://tlsnotary.hub.example.org","favicon":"https://icons.hub.example.org"}
-# ... add other service domains to the same JSON object.
+HUB_PLUGINS_ENABLED=gatus
+HUB_SERVICE_URLS={"gatus":"https://status.hub.example.org"}
+GATUS_TUNNEL_HOSTNAME=status.hub.example.org
+GATUS_TUNNEL_CERT=./data/gatus-tunnel/cert.pem
 ```
-
-```yaml
-# etc/cloudflared/config.yml
-tunnel: YOUR_TUNNEL_UUID
-credentials-file: /etc/cloudflared/YOUR_TUNNEL_UUID.json
-ingress:
-  - hostname: hub.example.org
-    service: http://nginx:80
-  - hostname: status.hub.example.org
-    service: http://nginx:5780
-  - hostname: tlsnotary.hub.example.org
-    service: http://nginx:5781
-  - hostname: icons.hub.example.org
-    service: http://nginx:5783
-  # ... add other plugin hostnames above the final catch-all.
-  - service: http_status:404
-```
-
-Use matching hostnames in the tunnel configuration and `HUB_SERVICE_URLS`.
 
 ### Local development
 

@@ -4,6 +4,7 @@ Deployment examples for the stable [ArchiveBox](https://github.com/ArchiveBox/Ar
 
 - [Docker Compose](docker-compose.yml) — recommended single-host deployment
 - [Production Setup](https://github.com/ArchiveBox/ArchiveBox/wiki/Production-Setup) — [docker-compose.cluster.yml](docker-compose.cluster.yml) with HTTPS, Chat Bot, remote storage, automatic updates, and disk space monitoring
+- [ArchiveBox Hub](hub/README.md#initial-setup) — [hub/docker-compose.yml](hub/docker-compose.yml) for services shared by multiple ArchiveBox servers
 - [Kubernetes](archivebox.yml) — single-replica example
 - [Image Dockerfile](https://github.com/ArchiveBox/ArchiveBox/blob/main/Dockerfile) and [upstream Compose](https://github.com/ArchiveBox/ArchiveBox/blob/main/docker-compose.yml)
 - [Docker documentation](https://github.com/ArchiveBox/ArchiveBox/wiki/Docker), [configuration](https://github.com/ArchiveBox/ArchiveBox/wiki/Configuration), and [releases](https://github.com/ArchiveBox/ArchiveBox/releases)
