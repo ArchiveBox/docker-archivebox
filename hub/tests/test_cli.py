@@ -35,6 +35,12 @@ ROOT = Path(__file__).resolve().parents[2]
             "archivebox archivebox-argo watchtower postgres etcd hub nginx",
         ),
         ("live", "hub archivebox-live vm-assets archivebox-live-argo watchtower"),
+        ("kiwix", "kiwix"),
+        ("kiwix-public", "kiwix kiwix-argo"),
+        (
+            "archivebox-server,postgres,hub,tlsnotary-public,kiwix-public",
+            "archivebox archivebox-argo watchtower postgres etcd hub nginx kiwix kiwix-argo",
+        ),
         ("hub", "hub nginx"),
         ("hub,gatus,archivebox", "hub nginx archivebox"),
         ("web-only,caddy", "web caddy watchtower"),
@@ -83,6 +89,14 @@ def test_production_profiles(profiles, expected):
         assert Path(service_file["source"]) == ROOT / "pg_service.conf"
         assert "tcp_user_timeout=15000" in Path(service_file["source"]).read_text()
         assert "PGSSLROOTCERT" not in app["environment"]
+    if "kiwix" in services:
+        reader = services["kiwix"]
+        assert reader["command"] == ["*.zim"]
+        assert not reader.get("ports")
+        assert any(
+            mount["target"] == "/data" and mount["read_only"]
+            for mount in reader["volumes"]
+        )
     if "archivebox-live" in services:
         # Only Caddy should expose the immutable disk parts. No listener
         # on the host LAN is needed for clients or CI.

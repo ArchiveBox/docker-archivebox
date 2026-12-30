@@ -79,6 +79,38 @@ services:
       - ./hub/data/acme:/var/www/acme
       - ./hub/data/letsencrypt:/etc/letsencrypt
 
+  kiwix:
+    profiles: [kiwix, kiwix-public]
+    image: ghcr.io/kiwix/kiwix-serve:4.0.0
+    # Only load complete downloads. The image expands the glob at startup.
+    command: ["*.zim"]
+    volumes:
+      - ${KIWIX_DATA_DIR:-./hub/data/kiwix}:/data:ro
+    networks: [kiwix]
+    restart: unless-stopped
+    security_opt: [no-new-privileges:true]
+    cpus: 4
+    mem_limit: 8g
+
+  # Download cert.pem from https://dash.cloudflare.com/argotunnel
+  # and save it at KIWIX_TUNNEL_CERT.
+  kiwix-argo:
+    profiles: [kiwix-public]
+    image: cloudflare/cloudflared:2026.10.0
+    command: >-
+      tunnel --output= --no-autoupdate --loglevel info --retries 15 --protocol http2
+      --origincert /home/nonroot/cert.pem --overwrite-dns
+      --hostname "${KIWIX_TUNNEL_HOSTNAME:-}" --url http://kiwix:8080
+      --name "${KIWIX_TUNNEL_HOSTNAME:-}"
+    volumes:
+      - cloudflared-kiwix:/home/nonroot
+      - ${KIWIX_TUNNEL_CERT:-./etc/cloudflared/cert.pem}:/home/nonroot/cert.pem:ro
+    restart: unless-stopped
+    depends_on: [kiwix]
+    networks: [kiwix]
+    cpus: 0.5
+    mem_limit: 256m
+
   archivebox-live:
     profiles: [live]
     image: ghcr.io/archivebox/archivebox-unkernel:runtime
@@ -169,10 +201,12 @@ services:
     mem_limit: 256m
 
 networks:
+  kiwix:
   hub:
   live:
 
 volumes:
+  cloudflared-kiwix:
   cloudflared:
     name: ${GATUS_TUNNEL_VOLUME:-${COMPOSE_PROJECT_NAME}_cloudflared}
   cloudflared-live:
