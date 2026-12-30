@@ -15,7 +15,7 @@ For a production deployment, [clone this repository](#initial-setup), copy [.env
 | --- | --- |
 | `archivebox`, `web`, `watchtower` | Run ArchiveBox with workers, run just the web UI and API, or enable automatic updates. Choose one server per collection. |
 | `argo`, `argo-fallback` | ArchiveBox and its Cloudflare connector, always connected or on standby. Add `watchtower` for automatic updates. |
-| `full-primary-replica` | ArchiveBox, the shared Cloudflare tunnel, and automatic updates |
+| `archivebox-server` | ArchiveBox, the shared Cloudflare tunnel, and automatic updates |
 | `fallback-only` | ArchiveBox and automatic updates, with the tunnel active during an outage |
 | `web-only` | Web UI, API, and automatic updates. Add `caddy` for HTTPS. |
 | `postgres` | [PostgreSQL with Patroni](docker-compose.postgres.yml) and [etcd](docker-compose.etcd.yml). Select `patroni` or `etcd` to run either separately. |
@@ -30,11 +30,11 @@ Choose a row for a fresh installation. Set `COMPOSE_PROFILES` separately on each
 | Hosts | Lime | Lemon | Cabbage | Brussel |
 | --- | --- | --- | --- | --- |
 | 1 | `archivebox,watchtower` | | | |
-| 2 | `full-primary-replica,postgres` | `full-primary-replica` | | |
-| 3 | `full-primary-replica,postgres` | `full-primary-replica,postgres` | `fallback-only,postgres,failback` | |
-| 4 | `full-primary-replica,postgres,chatbot-public` | `full-primary-replica,postgres,hub,tlsnotary-public` | `fallback-only,postgres,failback,hub,peers,gatus,status,live` | `web-only,caddy` |
+| 2 | `archivebox-server,postgres` | `archivebox-server` | | |
+| 3 | `archivebox-server,postgres` | `archivebox-server,postgres` | `fallback-only,postgres,failback` | |
+| 4 | `archivebox-server,postgres,chatbot-public` | `archivebox-server,postgres,hub,tlsnotary-public` | `fallback-only,postgres,failback,hub,peers,gatus,status,live` | `web-only,caddy` |
 
-1. **One host** can use SQLite and local storage. For public access through Cloudflare, replace `archivebox,watchtower` with `full-primary-replica` and set up the tunnel below.
+1. **One host** can use SQLite and local storage. For public access through Cloudflare, replace `archivebox,watchtower` with `archivebox-server` and set up the tunnel below.
 2. **On each cluster host**, install [Tailscale](https://tailscale.com/download/linux), run `sudo tailscale up` and set `NODE_IP` to the output of `tailscale ip -4`. Give each host its own `ARCHIVEBOX_MACHINE_ID` and data directory. Use the same PostgreSQL database and shared snapshot storage on every node. Allow clients to reach TCP 15432 on the database hosts. Allow those hosts to reach each other on TCP 2379, 2380, 8008 and 15432.
 3. **On database hosts**, put the shared CA certificate and each host's own certificate and key in `TLS_DIR` as `ca.crt`, `node.crt` and `node.key`. Include the host's Tailscale IP and 127.0.0.1 in its certificate. Set `ETCD_HOSTS`, `ETCD_INITIAL_CLUSTER` and the clients' `ARCHIVEBOX_DATABASE_HOST` to cover just Lime for two hosts, or Lime, Lemon and Cabbage for three or four. Two hosts still depend on Lime for the database. Three voters can [maintain quorum](https://etcd.io/docs/v3.5/faq/) after losing one host.
 4. **For the shared tunnel**, download [cert.pem](https://dash.cloudflare.com/argotunnel) to `~/.cloudflared/` on the setup machine. Run `cloudflared tunnel create archivebox` once and `cloudflared tunnel route dns archivebox "$ARCHIVEBOX_ADMIN_HOST"` for the public hostname. Copy the resulting [tunnel credential](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/do-more-with-tunnels/local-management/tunnel-permissions/) to `TUNNEL_CREDENTIALS` on each primary and fallback. Set the same `TUNNEL_ID` and `TUNNEL_PUBLIC_URL` on those hosts.
@@ -208,7 +208,7 @@ docker compose up -d --build --wait
 ```
 
 - Set `COMPOSE_PROFILES=hub` to run all installed Hub plugins, or append plugin names to select a subset. For example, `COMPOSE_PROFILES=hub,gatus,favicon` runs the dashboard and favicon service.
-- Combine Hub with one ArchiveBox role in the same `.env`. For example, use `COMPOSE_PROFILES=archivebox,hub,gatus` for a local server, or `COMPOSE_PROFILES=full-primary-replica,hub,gatus,favicon` for a primary replica. Use `fallback-only` for a standby or `web-only` for the UI and API.
+- Combine Hub with one ArchiveBox role in the same `.env`. For example, use `COMPOSE_PROFILES=archivebox,hub,gatus` for a local server, or `COMPOSE_PROFILES=archivebox-server,hub,gatus,favicon` for a primary replica. Use `fallback-only` for a standby or `web-only` for the UI and API.
 - Replace `hub.archivebox.io` with the hub's hostname and point DNS at the server.
 - Open TCP **80**, **443**, and the enabled service ports; the proxy’s WireGuard listener additionally uses **UDP 5787**.
 - Allow at least **4 GiB RAM** for TLSNotary plus the OS; inference models need additional memory and disk.

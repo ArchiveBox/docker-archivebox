@@ -21,14 +21,14 @@ ROOT = Path(__file__).resolve().parents[2]
         ("web", "web"),
         ("argo", "archivebox argo"),
         ("argo-fallback", "archivebox argo-fallback"),
-        ("full-primary-replica,postgres", "archivebox argo watchtower postgres etcd"),
-        ("full-primary-replica", "archivebox argo watchtower"),
+        ("archivebox-server,postgres", "archivebox argo watchtower postgres etcd"),
+        ("archivebox-server", "archivebox argo watchtower"),
         (
             "fallback-only,postgres,failback",
             "archivebox argo-fallback watchtower postgres etcd failback",
         ),
         (
-            "full-primary-replica,postgres,hub,tlsnotary-public",
+            "archivebox-server,postgres,hub,tlsnotary-public",
             "archivebox argo watchtower postgres etcd hub nginx",
         ),
         ("live", "hub archivebox-live argo-live watchtower"),
@@ -37,7 +37,7 @@ ROOT = Path(__file__).resolve().parents[2]
         ("web-only,caddy", "web caddy watchtower"),
         ("web-only,hub", "web watchtower hub nginx"),
         (
-            "full-primary-replica,postgres,chatbot-public",
+            "archivebox-server,postgres,chatbot-public",
             "archivebox watchtower argo postgres etcd archivebox-chat-bot argo-chatbot",
         ),
         (
@@ -96,7 +96,7 @@ def test_cluster_profiles_select_only_requested_plugins(tmp_path):
     result = generate(
         tmp_path,
         COMPOSE_PROJECT_NAME="archivebox-node",
-        COMPOSE_PROFILES="full-primary-replica,hub,gatus,favicon",
+        COMPOSE_PROFILES="archivebox-server,hub,gatus,favicon",
     )
     assert result.returncode == 0, result.stderr
     assert {e["plugin"] for e in json.loads(result.stdout)} == {"favicon", "gatus"}
@@ -108,7 +108,7 @@ def test_cluster_profiles_select_only_requested_plugins(tmp_path):
     "profiles", ["hub,tlsnotary,tlsnotary-public", "hub,tlsnotary-public"]
 )
 def test_tlsnotary_public_profile(tmp_path, profiles):
-    result = generate(tmp_path, COMPOSE_PROFILES="full-primary-replica," + profiles)
+    result = generate(tmp_path, COMPOSE_PROFILES="archivebox-server," + profiles)
     assert result.returncode == 0, result.stderr
     services = json.loads((tmp_path / "hub/data/compose.json").read_text())["services"]
     assert set(services) == {"signing-key", "gateway", "verifier", "cloudflared"}

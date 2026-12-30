@@ -3,7 +3,7 @@ services:
     archivebox: &archivebox
         # Compose selects whole services. Keep the web-only command separate
         # so selecting that role never starts a second server with workers.
-        profiles: [archivebox, full-primary-replica, fallback-only, argo, argo-fallback]
+        profiles: [archivebox, archivebox-server, fallback-only, argo, argo-fallback]
         image: archivebox/archivebox:${ARCHIVEBOX_TAG:-dev}
         restart: unless-stopped
         stop_grace_period: 90s
@@ -101,7 +101,7 @@ services:
 
     # Opt in with COMPOSE_PROFILES=watchtower in .env. The socket grants control of Docker.
     watchtower:
-        profiles: [watchtower, full-primary-replica, fallback-only, web-only, live]
+        profiles: [watchtower, archivebox-server, fallback-only, web-only, live]
         image: nickfedor/watchtower:1.23.2
         restart: unless-stopped
         # Limit updates to this project's ArchiveBox server, including on shared hosts.
@@ -115,7 +115,7 @@ services:
     # Download cert.pem from https://dash.cloudflare.com/argotunnel to create the tunnel.
     # Copy its tunnel.json to each replica so they join the same tunnel without changing DNS.
     argo:
-        profiles: [argo, full-primary-replica]
+        profiles: [argo, archivebox-server]
         image: cloudflare/cloudflared:2026.10.0
         depends_on: &archivebox-ready
             archivebox:
