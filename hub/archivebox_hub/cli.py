@@ -12,7 +12,6 @@ import shutil
 import signal
 import subprocess
 import threading
-import time
 from urllib.parse import urlsplit
 from urllib.request import urlopen
 
@@ -141,7 +140,16 @@ def discover(
             for name in os.environ.get("HUB_PLUGINS_ENABLED", "").split(",")
             if name.strip()
         }
-        or (profiles & available.keys())
+        or {
+            plugin
+            for plugin, (_, config) in available.items()
+            if plugin in profiles
+            or any(
+                f"{plugin}-{profile}" in profiles
+                for service in config["services"].values()
+                for profile in service.get("profiles", [])
+            )
+        }
         or set(available)
     )
     if selected - available.keys():
@@ -400,9 +408,32 @@ def render(data: Path, base: str, endpoints: list[dict], *, tls: bool) -> None:
     shutil.copy2(data / "services.json", data / "static/services.json")
 
 
+def update_live(data: Path, stop: threading.Event) -> None:
+    # Watchtower updates the runtime. Its guest disk is a separate CI
+    # artifact, published by digest after the matching dev promotion.
+    while not stop.is_set():
+        try:
+            run(["bash", "/app/update-image.sh", str(data / "archivebox-live")])
+        except subprocess.CalledProcessError as error:
+            print(f"ArchiveBox Live update failed: {error}", flush=True)
+        stop.wait(300)
+
+
 def start() -> None:
     root, data, project, base = settings()
     (data / "ready").unlink(missing_ok=True)
+    stop = threading.Event()
+    for sig in (signal.SIGTERM, signal.SIGINT):
+        signal.signal(sig, lambda *_: stop.set())
+    profiles = set(os.environ.get("COMPOSE_PROFILES", "").split(","))
+    if "live" in profiles:
+        # Live has its own tunnel. Starting it alone should never publish
+        # the Hub homepage or implicitly start every installed plugin.
+        if not profiles.intersection({"hub", "status"}):
+            write(data / "ready", "ready\n")
+            update_live(data, stop)
+            return
+        threading.Thread(target=update_live, args=(data, stop), daemon=True).start()
     for directory in ("acme", "letsencrypt", "nginx", "static"):
         (data / directory).mkdir(parents=True, exist_ok=True)
     endpoints = discover(data, project, base, prepare=True)
@@ -419,9 +450,6 @@ def start() -> None:
     parent = compose(root, project)
     write(data / "acme/.well-known/acme-challenge/hub-ready", "ready\n")
     write(data / "ready", "ready\n")
-    stop = threading.Event()
-    for sig in (signal.SIGTERM, signal.SIGINT):
-        signal.signal(sig, lambda *_: stop.set())
     try:
         run(children + ["up", "--detach", "--build", "--remove-orphans"])
         # nginx depends on our generated files; ACME then depends on nginx.
@@ -477,18 +505,8 @@ def start() -> None:
         for item in endpoints:
             verb = "listening on" if item["port"] else "available at"
             print(f"    + {item['title']} {verb} {item['url']}", flush=True)
-        # Watchtower updates the runtime. Its guest disk is a separate CI
-        # artifact, published by digest after the matching dev promotion.
-        live = "live" in os.environ.get("COMPOSE_PROFILES", "").split(",")
-        renewal = time.monotonic() + 12 * 60 * 60
-        while not stop.is_set():
-            if live:
-                try:
-                    run(["bash", "/app/update-image.sh", str(data / "archivebox-live")])
-                except subprocess.CalledProcessError as error:
-                    print(f"ArchiveBox Live update failed: {error}", flush=True)
-            if mode == "letsencrypt" and time.monotonic() >= renewal:
-                renewal = time.monotonic() + 12 * 60 * 60
+        while not stop.wait(12 * 60 * 60):
+            if mode == "letsencrypt":
                 # A failed renewal must not take healthy services offline.
                 try:
                     run(
@@ -510,7 +528,6 @@ def start() -> None:
                         f"Certificate renewal failed: {error}; existing services remain running",
                         flush=True,
                     )
-            stop.wait(300 if live else 12 * 60 * 60)
     finally:
         (data / "ready").unlink(missing_ok=True)
         run(children + ["down"])

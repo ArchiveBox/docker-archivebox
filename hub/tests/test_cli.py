@@ -17,6 +17,21 @@ ROOT = Path(__file__).resolve().parents[2]
     "profiles, expected",
     [
         ("archivebox", "archivebox"),
+        ("archivebox,watchtower", "archivebox watchtower"),
+        ("web", "web"),
+        ("argo", "archivebox argo"),
+        ("argo-fallback", "archivebox argo-fallback"),
+        ("full-primary-replica,postgres", "archivebox argo watchtower postgres etcd"),
+        ("full-primary-replica", "archivebox argo watchtower"),
+        (
+            "fallback-only,postgres,failback",
+            "archivebox argo-fallback watchtower postgres etcd failback",
+        ),
+        (
+            "full-primary-replica,postgres,hub,tlsnotary-public",
+            "archivebox argo watchtower postgres etcd hub nginx",
+        ),
+        ("live", "hub archivebox-live argo-live watchtower"),
         ("hub", "hub nginx"),
         ("hub,gatus,archivebox", "hub nginx archivebox"),
         ("web-only,caddy", "web caddy watchtower"),
@@ -89,10 +104,11 @@ def test_cluster_profiles_select_only_requested_plugins(tmp_path):
     assert config["networks"]["default"]["name"] == "archivebox-node_hub"
 
 
-def test_tlsnotary_public_profile(tmp_path):
-    result = generate(
-        tmp_path, COMPOSE_PROFILES="full-primary-replica,hub,tlsnotary,tlsnotary-public"
-    )
+@pytest.mark.parametrize(
+    "profiles", ["hub,tlsnotary,tlsnotary-public", "hub,tlsnotary-public"]
+)
+def test_tlsnotary_public_profile(tmp_path, profiles):
+    result = generate(tmp_path, COMPOSE_PROFILES="full-primary-replica," + profiles)
     assert result.returncode == 0, result.stderr
     services = json.loads((tmp_path / "hub/data/compose.json").read_text())["services"]
     assert set(services) == {"signing-key", "gateway", "verifier", "cloudflared"}

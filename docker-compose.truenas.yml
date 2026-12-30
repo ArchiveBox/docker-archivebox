@@ -3,6 +3,11 @@ x-dns: &dns
     dns: [1.1.1.1, 1.0.0.1]
 
 services:
+    hub:
+        # The builder uses Docker's default bridge, where the NAS's LAN
+        # resolver is unreachable. Runtime services stay on their own networks.
+        build:
+            network: host
     # TrueNAS owns ports 80 and 443. The tunnel reaches its service
     # over Docker's network without publishing ports on the NAS.
     nginx:

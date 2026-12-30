@@ -13,7 +13,8 @@ For a production deployment, [clone this repository](#initial-setup), copy [.env
 
 | Profiles | Services |
 | --- | --- |
-| `archivebox` | ArchiveBox with workers and its local search index |
+| `archivebox`, `web`, `watchtower` | Run ArchiveBox with workers, run just the web UI and API, or enable automatic updates. Choose one server per collection. |
+| `argo`, `argo-fallback` | ArchiveBox and its Cloudflare connector, always connected or on standby. Add `watchtower` for automatic updates. |
 | `full-primary-replica` | ArchiveBox, the shared Cloudflare tunnel, and automatic updates |
 | `fallback-only` | ArchiveBox and automatic updates, with the tunnel active during an outage |
 | `web-only` | Web UI, API, and automatic updates. Add `caddy` for HTTPS. |
@@ -21,9 +22,25 @@ For a production deployment, [clone this repository](#initial-setup), copy [.env
 | `failback` | Return PostgreSQL leadership to the preferred node. Enable on one host. |
 | `chatbot` or `chatbot-public` | Chat Bot alone or with its public tunnel |
 | `hub` | All installed Hub plugins. Append names such as `hub,gatus,favicon` to run a subset. |
-| `status`, `live` | Add `status` to `hub,gatus` to publish the dashboard. Use `live` for ArchiveBox Live and its tunnel. |
+| `hub,tlsnotary-public` | TLSNotary gateway, private verifier, signing key and the plugin's public tunnel. Use `hub,tlsnotary` for the verifier without the tunnel. |
+| `status`, `live` | Add `status` to `hub,gatus` to publish the dashboard. `live` runs ArchiveBox Live with its tunnel, Hub guest updates and Watchtower. |
 
-Choose one ArchiveBox role per collection and combine it with the other services you need. For example, `COMPOSE_PROFILES=full-primary-replica,postgres,hub,gatus` runs a primary replica, PostgreSQL, etcd, and the status dashboard. Each node needs its own storage and credentials. For Caddy and Hub on the same host, set `CADDY_BIND` and `HUB_BIND` to different addresses.
+Choose a row for a fresh installation. Set `COMPOSE_PROFILES` separately on each host. The fourth row includes the optional services we run in production.
+
+| Hosts | Lime | Lemon | Cabbage | Brussel |
+| --- | --- | --- | --- | --- |
+| 1 | `archivebox,watchtower` | | | |
+| 2 | `full-primary-replica,postgres` | `full-primary-replica` | | |
+| 3 | `full-primary-replica,postgres` | `full-primary-replica,postgres` | `fallback-only,postgres,failback` | |
+| 4 | `full-primary-replica,postgres,chatbot-public` | `full-primary-replica,postgres,hub,tlsnotary-public` | `fallback-only,postgres,failback,hub,peers,gatus,status,live` | `web-only,caddy` |
+
+1. **One host** can use SQLite and local storage. For public access through Cloudflare, replace `archivebox,watchtower` with `full-primary-replica` and set up the tunnel below.
+2. **On each cluster host**, install [Tailscale](https://tailscale.com/download/linux), run `sudo tailscale up` and set `NODE_IP` to the output of `tailscale ip -4`. Give each host its own `ARCHIVEBOX_MACHINE_ID` and data directory. Use the same PostgreSQL database and shared snapshot storage on every node. Allow clients to reach TCP 15432 on the database hosts. Allow those hosts to reach each other on TCP 2379, 2380, 8008 and 15432.
+3. **On database hosts**, put the shared CA certificate and each host's own certificate and key in `TLS_DIR` as `ca.crt`, `node.crt` and `node.key`. Include the host's Tailscale IP and 127.0.0.1 in its certificate. Set `ETCD_HOSTS`, `ETCD_INITIAL_CLUSTER` and the clients' `ARCHIVEBOX_DATABASE_HOST` to cover just Lime for two hosts, or Lime, Lemon and Cabbage for three or four. Two hosts still depend on Lime for the database. Three voters can [maintain quorum](https://etcd.io/docs/v3.5/faq/) after losing one host.
+4. **For the shared tunnel**, download [cert.pem](https://dash.cloudflare.com/argotunnel) to `~/.cloudflared/` on the setup machine. Run `cloudflared tunnel create archivebox` once and `cloudflared tunnel route dns archivebox "$ARCHIVEBOX_ADMIN_HOST"` for the public hostname. Copy the resulting [tunnel credential](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/do-more-with-tunnels/local-management/tunnel-permissions/) to `TUNNEL_CREDENTIALS` on each primary and fallback. Set the same `TUNNEL_ID` and `TUNNEL_PUBLIC_URL` on those hosts.
+5. **For the optional services**, Lime uses `CHATBOT_TUNNEL_DIR/cert.pem`. Lemon keeps the signing key at `hub/data/tlsnotary/signing.pem` and its tunnel credential at `hub/data/plugins/tlsnotary/hub/cloudflared/credentials.json`. Cabbage uses `GATUS_TUNNEL_CERT` and `ARCHIVEBOX_LIVE_TUNNEL_CERT` for its [Hub tunnels](#hosting-an-archivebox-hub-with-cloudflare). Brussel uses Caddy for public HTTPS. Point its hostname at Brussel and allow inbound TCP 80 and 443.
+
+Check each selection with `docker compose config --services` before starting it. For Caddy and Hub on the same host, set `CADDY_BIND` and `HUB_BIND` to different addresses.
 
 ## Quickstart
 

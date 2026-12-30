@@ -1,6 +1,6 @@
 services:
   hub:
-    profiles: [hub, status]
+    profiles: [hub, status, live]
     networks: [hub]
     build:
       context: ./hub

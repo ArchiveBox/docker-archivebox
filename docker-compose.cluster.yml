@@ -3,7 +3,7 @@ services:
     archivebox: &archivebox
         # Compose selects whole services. Keep the web-only command separate
         # so selecting that role never starts a second server with workers.
-        profiles: [archivebox, full-primary-replica, fallback-only, tunnel]
+        profiles: [archivebox, full-primary-replica, fallback-only, argo, argo-fallback]
         image: archivebox/archivebox:${ARCHIVEBOX_TAG:-dev}
         restart: unless-stopped
         stop_grace_period: 90s
@@ -66,7 +66,7 @@ services:
 
     web:
         <<: *archivebox
-        profiles: [web-only, caddy]
+        profiles: [web, web-only, caddy]
         command: ["archivebox", "server", "--web-only", "0.0.0.0:5797"]
         mem_limit: ${ARCHIVEBOX_MEM_LIMIT:-0}
         memswap_limit: ${ARCHIVEBOX_MEMSWAP_LIMIT:-0}
@@ -101,7 +101,7 @@ services:
 
     # Opt in with COMPOSE_PROFILES=watchtower in .env. The socket grants control of Docker.
     watchtower:
-        profiles: [watchtower, full-primary-replica, fallback-only, web-only]
+        profiles: [watchtower, full-primary-replica, fallback-only, web-only, live]
         image: nickfedor/watchtower:1.23.2
         restart: unless-stopped
         # Limit updates to this project's ArchiveBox server, including on shared hosts.
@@ -115,7 +115,7 @@ services:
     # Download cert.pem from https://dash.cloudflare.com/argotunnel to create the tunnel.
     # Copy its tunnel.json to each replica so they join the same tunnel without changing DNS.
     argo:
-        profiles: [tunnel, full-primary-replica]
+        profiles: [argo, full-primary-replica]
         image: cloudflare/cloudflared:2026.10.0
         depends_on: &archivebox-ready
             archivebox:
@@ -136,7 +136,7 @@ services:
     # Download cert.pem from https://dash.cloudflare.com/argotunnel for initial setup.
     # Only the standby needs curl and a shell to start and stop its connector.
     argo-fallback:
-        profiles: [fallback-only]
+        profiles: [argo-fallback, fallback-only]
         build:
             context: ./hub
             dockerfile_inline: |
