@@ -5,5 +5,5 @@ Wants=network-online.target
 
 [Service]
 Type=oneshot
-ExecStart=/opt/archivebox.status/collect.sh
+ExecStart=/opt/archivebox/status/collect.sh
 TimeoutStartSec=120

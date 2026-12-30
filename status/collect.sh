@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
 # Run on the Docker host; only selected public metadata leaves this script.
 set -euo pipefail
-cd /opt/archivebox.status
+cd "$(dirname "$0")"
 # shellcheck source=/dev/null
 source .env
 # Sourced assignments are otherwise invisible to the Node collectors.
 export GH_TOKEN
-mkdir -p public data
+# Keep the collector credentials and cache outside the directory nginx serves.
+public=../hub/data/public/gatus
+mkdir -p "$public" data
 now=$(date +%s)
 container=archivebox-node-archivebox-1
 deployed=$(docker inspect "$container" --format '{{index .Config.Labels "org.opencontainers.image.revision"}}')
@@ -53,8 +55,8 @@ fi
 # Public requests can land on the same replica repeatedly. Preserve the last
 # observation for the dashboard's three-minute freshness window.
 previous='{}'
-if [[ -f public/deployment.json ]]; then
-    previous=$(jq -c '.nodes // {}' public/deployment.json)
+if [[ -f "$public"/deployment.json ]]; then
+    previous=$(jq -c '.nodes // {}' "$public"/deployment.json)
 fi
 nodes=$(jq -n --arg deployed "$deployed" --arg version "$version" --arg health "$health" --argjson now "$now" --argjson prev "$previous" '
     def observed: (. // {}) | if $now - (.observed_at // 0) > 180 then .health="unknown" else . end;
@@ -120,9 +122,9 @@ jq -n --argjson now "$now" --arg deployed "$deployed" --arg version "$version" -
     repos:[($repo_ci[0].repos // [])[] | del(.history, .job_history)],
     disk:{path:"/",total_bytes:$total,available_bytes:$available,
           available_gib:(($available/1073741824*10|floor)/10),free_percent:(($available/$total*1000|floor)/10),
-          free_percent_above_10:($available*10>$total)}}' > public/deployment.json.tmp
-chmod 644 public/deployment.json.tmp
-mv public/deployment.json.tmp public/deployment.json
+          free_percent_above_10:($available*10>$total)}}' > "$public"/deployment.json.tmp
+chmod 644 "$public"/deployment.json.tmp
+mv "$public"/deployment.json.tmp "$public"/deployment.json
 # A missed heartbeat is marked failed by Gatus after three minutes.
 printf 'header = "Authorization: Bearer %s"\n' "$COLLECTOR_TOKEN" |
     curl --config - -fsS --max-time 15 -X POST \

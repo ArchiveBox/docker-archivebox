@@ -124,7 +124,7 @@ services:
       --name "${GATUS_TUNNEL_HOSTNAME:-}"
     volumes:
       - cloudflared:/home/nonroot
-      - ${GATUS_TUNNEL_CERT:-./hub/data/gatus-tunnel/cert.pem}:/home/nonroot/cert.pem:ro
+      - ${GATUS_TUNNEL_CERT:-./etc/cloudflared/cert.pem}:/home/nonroot/cert.pem:ro
     restart: unless-stopped
     depends_on: [nginx]
     networks: [hub]
@@ -143,7 +143,7 @@ services:
       --name "${ARCHIVEBOX_LIVE_TUNNEL_HOSTNAME:-}"
     volumes:
       - cloudflared-live:/home/nonroot
-      - ${ARCHIVEBOX_LIVE_TUNNEL_CERT:-./hub/data/live-tunnel/cert.pem}:/home/nonroot/cert.pem:ro
+      - ${ARCHIVEBOX_LIVE_TUNNEL_CERT:-./etc/cloudflared/cert.pem}:/home/nonroot/cert.pem:ro
     restart: unless-stopped
     depends_on: [archivebox-live]
     networks: [live]

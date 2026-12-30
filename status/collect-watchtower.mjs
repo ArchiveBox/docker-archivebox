@@ -5,7 +5,7 @@ import {createInterface} from 'node:readline';
 const target = 'archivebox-node-archivebox-1';
 const watchtower = 'archivebox-node-watchtower-1';
 const cachePath = 'data/watchtower.json';
-const publicPath = 'public/watchtower.json';
+const publicPath = '../hub/data/public/gatus/watchtower.json';
 const container = execFileSync('docker', ['inspect', '--format', '{{.Id}}', watchtower],
   {encoding:'utf8', timeout:5000}).trim();
 

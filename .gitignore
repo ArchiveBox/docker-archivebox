@@ -18,3 +18,5 @@ __pycache__/
 /tls/
 /archivebox-chat-bot/
 /patroni.env
+/status/.env
+/status/data/

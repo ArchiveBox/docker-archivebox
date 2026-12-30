@@ -4,8 +4,8 @@ After=docker.service
 Requires=docker.service
 
 [Service]
-WorkingDirectory=/opt/archivebox.status
-ExecStart=/usr/bin/node /opt/archivebox.status/collect-watchtower.mjs
+WorkingDirectory=/opt/archivebox/status
+ExecStart=/usr/bin/node /opt/archivebox/status/collect-watchtower.mjs
 Restart=always
 RestartSec=3
 
