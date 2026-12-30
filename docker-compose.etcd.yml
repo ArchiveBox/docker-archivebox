@@ -1,0 +1,38 @@
+services:
+    # Place one vote in each of three independent failure domains. Two votes
+    # must survive the loss of any one site for Patroni to promote a replica.
+    # Use postgres for both services, patroni for a database without a vote,
+    # and "docker compose up -d etcd" for a voter without an app or database.
+    # ETCD_HOSTS lists the voters on every Patroni host.
+    etcd:
+        profiles: [postgres, etcd]
+        image: registry.k8s.io/etcd:3.6.18-0
+        restart: unless-stopped
+        # etcd verifies the peer's source IP against its certificate. Docker
+        # port forwarding can replace the source with the bridge gateway.
+        network_mode: host
+        entrypoint: [etcd]
+        environment:
+            ETCD_NAME: ${ARCHIVEBOX_MACHINE_ID:-node}
+            ETCD_DATA_DIR: /etcd
+            ETCD_INITIAL_CLUSTER: ${ETCD_INITIAL_CLUSTER:-}
+            # Set existing when joining a member registered with etcdctl.
+            ETCD_INITIAL_CLUSTER_STATE: ${ETCD_INITIAL_CLUSTER_STATE:-new}
+            ETCD_LISTEN_CLIENT_URLS: https://${NODE_IP:-127.0.0.1}:2379
+            ETCD_ADVERTISE_CLIENT_URLS: https://${NODE_IP:-127.0.0.1}:2379
+            ETCD_LISTEN_PEER_URLS: https://${NODE_IP:-127.0.0.1}:2380
+            ETCD_INITIAL_ADVERTISE_PEER_URLS: https://${NODE_IP:-127.0.0.1}:2380
+            ETCD_TRUSTED_CA_FILE: /tls/ca.crt
+            ETCD_CERT_FILE: /tls/node.crt
+            ETCD_KEY_FILE: /tls/node.key
+            ETCD_CLIENT_CERT_AUTH: "true"
+            ETCD_PEER_TRUSTED_CA_FILE: /tls/ca.crt
+            ETCD_PEER_CERT_FILE: /tls/node.crt
+            ETCD_PEER_KEY_FILE: /tls/node.key
+            ETCD_PEER_CLIENT_CERT_AUTH: "true"
+            ETCD_HEARTBEAT_INTERVAL: "250"
+            ETCD_ELECTION_TIMEOUT: "3000"
+            ETCD_AUTO_COMPACTION_RETENTION: 1h
+        volumes:
+            - ${ETCD_DIR:-./etcd}:/etcd
+            - ${TLS_DIR:-./tls}:/tls:ro

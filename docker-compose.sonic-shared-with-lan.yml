@@ -1,5 +1,8 @@
 # Publish the built-in index only on the selected private interface.
 services:
     archivebox:
+        environment:
+            SEARCH_BACKEND_SONIC_HOST_NAME: "0.0.0.0"
+            SEARCH_BACKEND_SONIC_PASSWORD: "${SEARCH_BACKEND_SONIC_PASSWORD:?Set the shared Sonic password}"
         ports:
             - "${NODE_IP:?Set NODE_IP to the private address}:1491:1491"

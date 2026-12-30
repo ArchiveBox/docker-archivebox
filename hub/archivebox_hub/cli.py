@@ -42,8 +42,8 @@ def write(path: Path, content: str, *, mode: int = 0o644) -> None:
 
 def settings() -> tuple[Path, Path, str, str]:
     root = Path(os.environ.get("HUB_ROOT", Path.cwd())).resolve()
-    data = root / "data"
-    project = "archivebox-hub"
+    data = root / "hub/data"
+    project = os.environ.get("COMPOSE_PROJECT_NAME", "archivebox-hub")
     base = os.environ.get("HUB_BASE_URL", "").rstrip("/")
     url = urlsplit(base)
     # The hostname enters nginx configuration and certbot argv. Restrict it to
@@ -67,7 +67,7 @@ def settings() -> tuple[Path, Path, str, str]:
 
 
 def compose(root: Path, project: str, *, plugins: bool = False) -> list[str]:
-    path = root / "data/compose.json" if plugins else root / "docker-compose.yml"
+    path = root / ("hub/data/compose.json" if plugins else "docker-compose.hub.yml")
     return [
         "docker",
         "compose",
@@ -122,7 +122,7 @@ def prepare_data(source: Path, directory: Path) -> None:
 
 
 def discover(
-    root: Path, data: Path, project: str, base: str, *, prepare: bool = False
+    data: Path, project: str, base: str, *, prepare: bool = False
 ) -> list[dict]:
     for old_name in ("HUB_PROFILES", "HUB_PLUGINS"):
         if os.environ.get(old_name):
@@ -131,22 +131,29 @@ def discover(
         p.parent.parent.name: (p, yaml.safe_load(p.read_text()))
         for p in get_plugins_dir().glob("*/hub/docker-compose.yml")
     }
-    selected = {
-        name.strip()
-        for name in os.environ.get("HUB_PLUGINS_ENABLED", "").split(",")
-        if name.strip()
-    } or set(available)
+    # Compose starts the controller. Match only installed plugin names so
+    # cluster roles on the same host never become plugin requests.
+    profiles = {p.strip() for p in os.environ.get("COMPOSE_PROFILES", "").split(",")}
+    selected = (
+        {
+            name.strip()
+            for name in os.environ.get("HUB_PLUGINS_ENABLED", "").split(",")
+            if name.strip()
+        }
+        or (profiles & available.keys())
+        or set(available)
+    )
     if selected - available.keys():
         raise ValueError(
             f"Unknown hub plugins: {', '.join(sorted(selected - available.keys()))}"
         )
     combined: dict = {
         "services": {},
-        "networks": {"default": {"external": True, "name": project + "_default"}},
+        "networks": {"default": {"external": True, "name": project + "_hub"}},
     }
     endpoints = []
     used_ports = {(80, "tcp"), (443, "tcp")}
-    http_ports = {*range(5780, 5785), *range(5790, 5800)}
+    http_ports = {*range(5780, 5785), *range(5790, 5797)}
     overrides = json.loads(os.environ.get("HUB_SERVICE_URLS", "{}"))
     for plugin, (source, raw) in sorted(available.items()):
         if plugin not in selected:
@@ -299,9 +306,7 @@ def discover(
     return endpoints
 
 
-def render(
-    root: Path, data: Path, base: str, endpoints: list[dict], *, tls: bool
-) -> None:
+def render(data: Path, base: str, endpoints: list[dict], *, tls: bool) -> None:
     host = urlsplit(base).hostname
     certificate = (
         f"ssl_certificate /etc/letsencrypt/live/{host}/fullchain.pem;\nssl_certificate_key /etc/letsencrypt/live/{host}/privkey.pem;"
@@ -309,7 +314,7 @@ def render(
         else ""
     )
     static = "root /usr/share/nginx/html; try_files $uri $uri/ =404;"
-    template = (root / "etc/nginx/conf.d/gateway.conf.template").read_text()
+    template = (Path(__file__).parent / "static/gateway.conf.template").read_text()
     config = template.replace("$HUB_HOST", str(host)).replace(
         "$HTTP_LOCATION", f"return 301 https://{host}$request_uri;" if tls else static
     )
@@ -394,7 +399,7 @@ def start() -> None:
     (data / "ready").unlink(missing_ok=True)
     for directory in ("acme", "letsencrypt", "nginx", "static"):
         (data / directory).mkdir(parents=True, exist_ok=True)
-    endpoints = discover(root, data, project, base, prepare=True)
+    endpoints = discover(data, project, base, prepare=True)
     mode = os.environ.get(
         "HUB_TLS", "letsencrypt" if base.startswith("https:") else "off"
     )
@@ -403,7 +408,7 @@ def start() -> None:
     if mode == "letsencrypt" and not base.startswith("https:"):
         raise ValueError("Let's Encrypt requires an https HUB_BASE_URL")
     cert = data / "letsencrypt/live" / str(urlsplit(base).hostname) / "fullchain.pem"
-    render(root, data, base, endpoints, tls=mode == "letsencrypt" and cert.exists())
+    render(data, base, endpoints, tls=mode == "letsencrypt" and cert.exists())
     children = compose(root, project, plugins=True)
     parent = compose(root, project)
     write(data / "acme/.well-known/acme-challenge/hub-ready", "ready\n")
@@ -456,7 +461,7 @@ def start() -> None:
                     email,
                 ]
             )
-            render(root, data, base, endpoints, tls=True)
+            render(data, base, endpoints, tls=True)
             run(parent + ["exec", "-T", "nginx", "nginx", "-t"])
             run(parent + ["exec", "-T", "nginx", "nginx", "-s", "reload"])
         print(
@@ -511,8 +516,8 @@ def main() -> None:
         return
     root, data, project, base = settings()
     if args.command == "generate":
-        endpoints = discover(root, data, project, base)
-        render(root, data, base, endpoints, tls=False)
+        endpoints = discover(data, project, base)
+        render(data, base, endpoints, tls=False)
         print(json.dumps(endpoints, indent=2))
     elif args.command == "ready":
         raise SystemExit(0 if (data / "ready").exists() else 1)

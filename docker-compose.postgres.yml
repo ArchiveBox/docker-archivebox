@@ -1,0 +1,165 @@
+services:
+    # Optionally run one controller per cluster. Equal priorities leave the
+    # current leader alone. Patroni remains responsible for every promotion.
+    failback:
+        profiles: [failback]
+        image: timescale/timescaledb-ha:pg17.12-ts2.32.3-oss-r645.1
+        restart: unless-stopped
+        network_mode: host
+        entrypoint: [bash, /etc/patroni-failback.sh, "https://${NODE_IP:-127.0.0.1}:8008"]
+        volumes:
+            - ${TLS_DIR:-./tls}:/tls:ro
+            - ./patroni-failback.sh:/etc/patroni-failback.sh:ro
+
+    postgres:
+        profiles: [postgres, patroni]
+        image: timescale/timescaledb-ha:pg17.12-ts2.32.3-oss-r645.1
+        restart: unless-stopped
+        stop_grace_period: 120s
+        shm_size: 512m
+        # Keep the limit local so a promotion never inherits a larger peer's disk budget.
+        entrypoint:
+            - bash
+            - -c
+            - |
+                size_wal() {
+                    local blocks bytes used=0 limit path=/pg/data/pg_wal
+                    if [[ -d $$path ]]; then
+                        read -r used _ < <(du -sB1 -H "$$path") || return 1
+                    else
+                        path=/pg  # Patroni hasn't created the data directory yet.
+                    fi
+                    read -r blocks bytes < <(stat -Lfc '%a %S' "$$path") || return 1
+                    # Count allocated WAL back in so retaining more WAL doesn't cut
+                    # its own budget. Leave half for checkpoints and other writes.
+                    limit=$$(( (blocks * bytes + used) / 2 / 1073741824 ))
+                    (( limit >= 2 )) || limit=2  # wal_keep_size already retains this much
+                    # Shrink immediately, but require 2 GiB of growth so small
+                    # fluctuations around a rounding boundary don't cause reloads.
+                    (( limit < current || limit >= current + 2 )) || return 0
+                    printf "max_slot_wal_keep_size = '%sGB'\n" "$$limit" > /home/postgres/wal.conf.tmp &&
+                        mv /home/postgres/wal.conf.tmp /home/postgres/wal.conf || return 1
+                    if [[ $$1 == reload && -f /pg/data/postmaster.pid ]]; then
+                        pg_ctl -D /pg/data reload || return 1
+                    fi
+                    current=$$limit
+                    echo "Local max_slot_wal_keep_size is $${current}GB"
+                }
+                if [[ -z "$$MAX_SLOT_WAL_KEEP_SIZE" ]]; then
+                    current=0
+                    # Size existing data before the first checkpoint after a restart.
+                    size_wal startup
+                    while sleep 60; do size_wal reload; done &
+                fi
+                exec patroni /etc/patroni.yml
+        networks: [postgres]
+        dns: [1.1.1.1, 1.0.0.1]
+        environment:
+            PGPORT: "15432"
+            PGHOST: /var/run/postgresql
+            MAX_SLOT_WAL_KEEP_SIZE: ${MAX_SLOT_WAL_KEEP_SIZE:-}
+            PATRONI_NAME: ${ARCHIVEBOX_MACHINE_ID:-node}
+            PATRONI_ETCD3_HOSTS: ${ETCD_HOSTS:-127.0.0.1:2379}
+            PATRONI_SUPERUSER_PASSWORD: ${PATRONI_SUPERUSER_PASSWORD:-}
+            PATRONI_REPLICATION_PASSWORD: ${PATRONI_REPLICATION_PASSWORD:-}
+            PATRONI_SUPERUSER_USERNAME: postgres
+            PATRONI_REPLICATION_USERNAME: replicator
+        configs:
+            - source: patroni
+              target: /etc/patroni.yml
+            - source: postgresql
+              target: /etc/postgresql.conf
+        ports:
+            - "${NODE_IP:-127.0.0.1}:8008:8008"
+            - "${NODE_IP:-127.0.0.1}:15432:15432"
+        volumes:
+            - ${POSTGRES_DIR:-./postgres}:/pg
+            - ${TLS_DIR:-./tls}:/tls:ro
+        healthcheck:
+            test: ["CMD", "curl", "-fsS", "--cert", "/tls/node.crt", "--key", "/tls/node.key", "--cacert", "/tls/ca.crt", "https://127.0.0.1:8008/health"]
+            interval: 30s
+            timeout: 5s
+            retries: 5
+            start_period: 60s
+
+# A database firewall can match this bridge independently of the web service.
+networks:
+    postgres:
+        driver_opts:
+            com.docker.network.bridge.name: ${POSTGRES_BRIDGE:-}
+
+configs:
+    postgresql:
+        content: |
+            shared_buffers = '384MB'
+            maintenance_work_mem = '128MB'
+            max_wal_size = '4GB'
+            # A cluster-wide max_slot_wal_keep_size in Patroni overrides both local settings.
+            max_slot_wal_keep_size = '${MAX_SLOT_WAL_KEEP_SIZE:-2GB}'
+            include_if_exists = '/home/postgres/wal.conf'
+            wal_compression = on
+            hot_standby_feedback = on
+            autovacuum_vacuum_scale_factor = 0.08
+            autovacuum_analyze_scale_factor = 0.02
+            log_lock_waits = on
+    patroni:
+        content: |
+            scope: archivebox
+            etcd3:
+              protocol: https
+              cacert: /tls/ca.crt
+              cert: /tls/node.crt
+              key: /tls/node.key
+            restapi:
+              listen: 0.0.0.0:8008
+              connect_address: ${NODE_IP:-127.0.0.1}:8008
+              certfile: /tls/node.crt
+              keyfile: /tls/node.key
+              cafile: /tls/ca.crt
+              verify_client: required
+            ctl:
+              certfile: /tls/node.crt
+              keyfile: /tls/node.key
+              cacert: /tls/ca.crt
+            tags:
+              failover_priority: ${FAILOVER_PRIORITY:-1}
+            bootstrap:
+              initdb:
+                - data-checksums
+                - encoding: UTF8
+                - locale: C.UTF-8
+              dcs:
+                # A returning peer can need hours to reconnect after a site outage.
+                member_slots_ttl: 259200  # 72 hours
+                ttl: 40
+                loop_wait: 10
+                retry_timeout: 10
+                primary_start_timeout: 10
+                check_timeline: true
+                postgresql:
+                  use_pg_rewind: true
+                  parameters:
+                    max_connections: 180
+                    max_wal_senders: 12
+                    max_replication_slots: 12
+                    # Rewind may start before the last replayed transaction.
+                    wal_keep_size: 2GB
+                    wal_log_hints: "on"
+            postgresql:
+              data_dir: /pg/data
+              custom_conf: /etc/postgresql.conf
+              listen: 0.0.0.0:15432
+              connect_address: ${NODE_IP:-127.0.0.1}:15432
+              use_unix_socket: true
+              pgpass: /tmp/pgpass
+              parameters:
+                unix_socket_directories: /var/run/postgresql
+                ssl: "on"
+                ssl_cert_file: /tls/node.crt
+                ssl_key_file: /tls/node.key
+                password_encryption: scram-sha-256
+                shared_preload_libraries: pg_stat_statements
+              pg_hba:
+                - local all all trust
+                - hostssl replication replicator all scram-sha-256
+                - hostssl all all all scram-sha-256

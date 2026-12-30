@@ -34,7 +34,6 @@ services:
             ARCHIVEBOX_DATABASE_NAME: "${ARCHIVEBOX_DATABASE_NAME:?Set ARCHIVEBOX_DATABASE_NAME}"
             ARCHIVEBOX_DATABASE_PASSWORD: "${ARCHIVEBOX_DATABASE_PASSWORD:?Set ARCHIVEBOX_DATABASE_PASSWORD}"
         volumes:
-            - ${ARCHIVEBOX_DATA_DIR:-./data}:/data
             - ${CITATIONS_DIR}/networkgraph:/data/custom_plugins/networkgraph:ro
             - ${CITATIONS_DIR}/citationgraph:/data/custom_plugins/citationgraph:ro
         labels:

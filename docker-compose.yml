@@ -1,6 +1,6 @@
 # Quickstart:
 #   mkdir -p ~/archivebox/data && cd ~/archivebox
-#   curl -fsSL https://raw.githubusercontent.com/ArchiveBox/docker-archivebox/main/docker-compose.yml -o docker-compose.yml
+#   curl -fsSL https://raw.githubusercontent.com/ArchiveBox/production-archivebox/main/docker-compose.yml -o docker-compose.yml
 #   docker compose pull
 #   docker compose up -d --wait
 #   Open http://admin.archivebox.localhost:5797/admin/ and complete setup.
@@ -25,7 +25,7 @@ services:
             # - ${MESA_ROOT:-}/usr/lib/x86_64-linux-gnu/libz3.so.4:/usr/lib/x86_64-linux-gnu/libz3.so.4:ro
             # - ${MESA_ROOT:-}/usr/share/vulkan/icd.d/${MESA_DRIVER:-radeon}_icd.json:/etc/vulkan/icd.d/${MESA_DRIVER:-radeon}_icd.json:ro
             # Optional NVIDIA Vulkan. Enable the NVIDIA environment and device below too.
-            # curl -fsSLO https://raw.githubusercontent.com/ArchiveBox/docker-archivebox/main/nvidia_icd.json
+            # curl -fsSLO https://raw.githubusercontent.com/ArchiveBox/production-archivebox/main/nvidia_icd.json
             # - type: bind
             #   source: ${NVIDIA_ICD_PATH:-./nvidia_icd.json}
             #   target: /etc/vulkan/icd.d/archivebox-nvidia.json

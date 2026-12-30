@@ -1,25 +1,46 @@
-name: archivebox-hub
 services:
   hub:
+    profiles: [hub, status]
+    networks: [hub]
     build:
-      context: .
+      context: ./hub
       args:
         ABX_PLUGINS_REF: ${ABX_PLUGINS_REF:-9b2c63e6}
     restart: unless-stopped
     init: true
-    env_file:
-      - path: .env
-        required: false
+    # Keep database and storage credentials out of the Hub environment.
     environment:
-      HUB_BASE_URL: ${HUB_BASE_URL:?Set HUB_BASE_URL in .env}
+      HUB_TLS:
+      HUB_PLUGINS_ENABLED:
+      HUB_SERVICE_URLS:
+      PEERS_DNS_BIND:
+      TS_HOSTNAME:
+      TS_AUTHKEY:
+      PROXY_WIREGUARD_ENDPOINT:
+      LOCALAI_API_KEY:
+      LOCALAI_IMAGE:
+      LOCALAI_CPUS:
+      LOCALAI_MEMORY:
+      SONIC_CHANNEL__AUTH_PASSWORD:
+      TLSNOTARY_GATEWAY_IMAGE:
+      TLSNOTARY_VERIFIER_MAX_AGE:
+      TLSNOTARY_MIN_AVAILABLE_MEMORY_MB:
+      TLSNOTARY_MAX_SESSIONS:
+      TLSNOTARY_MAX_RECV_BYTES:
+      TLSNOTARY_MAX_SENT_BYTES:
+      # Compose expands even disabled services. Hub validates its URL at startup.
+      HUB_BASE_URL: ${HUB_BASE_URL:-}
+      COMPOSE_PROJECT_NAME: ${COMPOSE_PROJECT_NAME}
+      COMPOSE_PROFILES: ${COMPOSE_PROFILES:-}
       HUB_ROOT: ${PWD}
       PWD: ${PWD}
       ACME_EMAIL: ${ACME_EMAIL:-letsencrypt@archivebox.io}
-    # Compose must resolve plugin bind mounts identically inside and outside
-    # the controller. Always run this file from the checkout directory.
+    # The controller calls Compose through the host socket. Keep plugin bind
+    # paths identical inside and outside it without mounting the collection.
     working_dir: ${PWD}
     volumes:
-      - ${PWD}:${PWD}
+      - ./hub/data:${PWD}/hub/data
+      - ./docker-compose.hub.yml:${PWD}/docker-compose.hub.yml:ro
       - /var/run/docker.sock:/var/run/docker.sock
     healthcheck:
       test: [CMD, archivebox-hub, ready]
@@ -30,6 +51,8 @@ services:
     mem_limit: 512m
     cpus: 1
   nginx:
+    profiles: [hub, status]
+    networks: [hub]
     image: nginx:1.28-alpine
     restart: unless-stopped
     depends_on:
@@ -39,21 +62,22 @@ services:
       - "${HUB_BIND:-0.0.0.0}:80:80"
       - "${HUB_BIND:-0.0.0.0}:443:443"
       - "${HUB_BIND:-0.0.0.0}:5780-5784:5780-5784"
-      - "${HUB_BIND:-0.0.0.0}:5790-5799:5790-5799"
+      # 5797 and 5798 belong to ArchiveBox and its chatbot.
+      - "${HUB_BIND:-0.0.0.0}:5790-5796:5790-5796"
     volumes:
-      - ./data/nginx:/etc/nginx/conf.d:ro
-      - ./data/public:/usr/share/nginx/public:ro
-      - ./data/static:/usr/share/nginx/html:ro
-      - ./data/acme:/var/www/acme:ro
-      - ./data/letsencrypt:/etc/letsencrypt:ro
+      - ./hub/data/nginx:/etc/nginx/conf.d:ro
+      - ./hub/data/public:/usr/share/nginx/public:ro
+      - ./hub/data/static:/usr/share/nginx/html:ro
+      - ./hub/data/acme:/var/www/acme:ro
+      - ./hub/data/letsencrypt:/etc/letsencrypt:ro
     mem_limit: 128m
     cpus: 0.5
   certbot:
     image: certbot/certbot:v5.1.0
     profiles: [certificates]
     volumes:
-      - ./data/acme:/var/www/acme
-      - ./data/letsencrypt:/etc/letsencrypt
+      - ./hub/data/acme:/var/www/acme
+      - ./hub/data/letsencrypt:/etc/letsencrypt
 
   archivebox-live:
     profiles: [live]
@@ -65,8 +89,8 @@ services:
     environment:
       ARCHIVEBOX_ORIGIN: ${ARCHIVEBOX_ORIGIN:-}
     volumes:
-      - ${ARCHIVEBOX_LIVE_DIR:-./data/archivebox-live}/runtime:/srv/guest:ro
-      - ${ARCHIVEBOX_LIVE_DIR:-./data/archivebox-live}/artifacts:/srv/runtime/artifacts:ro
+      - ${ARCHIVEBOX_LIVE_DIR:-./hub/data/archivebox-live}/runtime:/srv/guest:ro
+      - ${ARCHIVEBOX_LIVE_DIR:-./hub/data/archivebox-live}/artifacts:/srv/runtime/artifacts:ro
     read_only: true
     tmpfs:
       - /tmp
@@ -87,7 +111,7 @@ services:
   # PEM is supplied by the operator, mounted read-only outside that state.
   # Download cert.pem from https://dash.cloudflare.com/argotunnel
   # and save it at GATUS_TUNNEL_CERT.
-  argo:
+  argo-status:
     profiles: [status]
     image: cloudflare/cloudflared:2026.10.0
     # Cloudflared also interprets its default log format as a credential
@@ -99,9 +123,10 @@ services:
       --name "${GATUS_TUNNEL_HOSTNAME:-}"
     volumes:
       - cloudflared:/home/nonroot
-      - ${GATUS_TUNNEL_CERT:-./data/gatus-tunnel/cert.pem}:/home/nonroot/cert.pem:ro
+      - ${GATUS_TUNNEL_CERT:-./hub/data/gatus-tunnel/cert.pem}:/home/nonroot/cert.pem:ro
     restart: unless-stopped
     depends_on: [nginx]
+    networks: [hub]
     cpus: 0.5
     mem_limit: 256m
 
@@ -117,7 +142,7 @@ services:
       --name "${ARCHIVEBOX_LIVE_TUNNEL_HOSTNAME:-}"
     volumes:
       - cloudflared-live:/home/nonroot
-      - ${ARCHIVEBOX_LIVE_TUNNEL_CERT:-./data/live-tunnel/cert.pem}:/home/nonroot/cert.pem:ro
+      - ${ARCHIVEBOX_LIVE_TUNNEL_CERT:-./hub/data/live-tunnel/cert.pem}:/home/nonroot/cert.pem:ro
     restart: unless-stopped
     depends_on: [archivebox-live]
     networks: [live]
@@ -125,8 +150,11 @@ services:
     mem_limit: 256m
 
 networks:
+  hub:
   live:
 
 volumes:
   cloudflared:
+    name: ${GATUS_TUNNEL_VOLUME:-${COMPOSE_PROJECT_NAME}_cloudflared}
   cloudflared-live:
+    name: ${ARCHIVEBOX_LIVE_TUNNEL_VOLUME:-${COMPOSE_PROJECT_NAME}_cloudflared-live}

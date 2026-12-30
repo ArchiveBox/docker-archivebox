@@ -10,8 +10,6 @@ services:
         dns: [1.1.1.1, 1.0.0.1]
         ports:
             - "${NODE_IP}:5798:5798"
-        volumes:
-            - ${CHATBOT_DIR}:/data
         env_file: ["${CHATBOT_DIR}.env"]
         environment:
             FORWARDED_ALLOW_IPS: "127.0.0.1,${CHATBOT_SUBNET}"
@@ -19,5 +17,3 @@ services:
             com.centurylinklabs.watchtower.scope: "${COMPOSE_PROJECT_NAME}"
     argo-chatbot:
         dns: [1.1.1.1, 1.0.0.1]
-        volumes:
-            - ${CHATBOT_TUNNEL_DIR}:/etc/cloudflared
