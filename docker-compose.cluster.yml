@@ -89,7 +89,10 @@ services:
         restart: unless-stopped
         mem_limit: 96m
         logging: {driver: local}
-        ports: ["${CADDY_BIND:-0.0.0.0}:80:80", "${CADDY_BIND:-0.0.0.0}:443:443"]
+        # An omitted host address keeps Docker's IPv4 and IPv6 listeners.
+        ports:
+            - "${CADDY_BIND:+${CADDY_BIND}:}80:80"
+            - "${CADDY_BIND:+${CADDY_BIND}:}443:443"
         configs:
             - source: caddy
               target: /etc/caddy/Caddyfile
