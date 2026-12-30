@@ -1,0 +1,24 @@
+pg_service.conf
+  s_eeff9a43a5d551::t_ac411ebb8747cc 1-6
+hub/tests/test_cli.py
+  s_eeff9a43a5d551::t_f00a18233f9fa2 76-79,81-82
+  s_eeff9a43a5d551::t_f392f4d8e58304 83-84
+docker-compose.cluster.yml
+  s_eeff9a43a5d551::t_ac411ebb8747cc 28-30
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "1cfc98ee45a942f987c4ee517d9990db163b1225",
+  "prompts": {},
+  "sessions": {
+    "s_eeff9a43a5d551": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b9b3-db92-77c2-951e-24d23c5317cb",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Nick Sweeting <git@sweeting.me>"
+    }
+  }
+}
