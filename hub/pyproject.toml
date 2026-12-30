@@ -1,0 +1,18 @@
+[project]
+name = "archivebox-hub"
+version = "0.1.0"
+description = "Shared services from ArchiveBox plugins"
+requires-python = ">=3.12"
+dependencies = ["abx-plugins>=1.13.975", "PyYAML>=6.0.2"]
+readme = "README.md"
+license = "MIT"
+
+[project.scripts]
+archivebox-hub = "archivebox_hub.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[dependency-groups]
+dev = ["pytest>=8", "ruff>=0.15"]

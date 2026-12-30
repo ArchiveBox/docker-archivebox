@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>ArchiveBox Hub</title>
+  <style>
+    :root { color-scheme:light dark; font-family:system-ui,sans-serif; background:#faf8f6; color:#29252a }
+    body { max-width:1050px; margin:auto; padding:32px 24px }
+    header { display:flex; align-items:center; justify-content:space-between; gap:20px; flex-wrap:wrap; border-bottom:1px solid #dcd4d7; padding-bottom:22px }
+    h1 { font-size:26px; margin:0 0 8px; letter-spacing:-.6px } p { margin:0; color:#6a6065 }
+    a { color:#92294d; text-underline-offset:3px } ul { padding:0; list-style:none; margin:24px 0 }
+    li { display:flex; align-items:center; gap:16px; padding:16px 0; border-bottom:1px solid #e1dadd }
+    .service { flex:1; min-width:0 } .service a { display:block; width:fit-content; max-width:100%; overflow-wrap:anywhere }
+    .name { font-weight:650; margin-bottom:5px } .url { font-size:14px; color:#6a6065 }
+    .source { flex:none; font-size:14px } iframe { width:100%; height:650px; border:1px solid #dcd4d7; border-radius:8px; background:white }
+    @media(prefers-color-scheme:dark) { :root { background:#1d1a1c;color:#f4edf0 } p,.url { color:#c0b2b9 } a { color:#efa7c1 } header,li,iframe { border-color:#4b3e44 } }
+    @media(max-width:500px) { body { padding:24px 16px } h1 { font-size:24px } iframe { height:700px } }
+  </style>
+</head>
+<body>
+  <header><div><h1>ArchiveBox Hub</h1><p>Shared services for web archiving.</p></div><a href="https://github.com/ArchiveBox/archivebox-hub">GitHub</a></header>
+  <main><ul id="services">$SERVICES</ul>$PLUGIN_HTML</main>
+</body>
+</html>

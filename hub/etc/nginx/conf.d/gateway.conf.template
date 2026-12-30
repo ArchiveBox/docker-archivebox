@@ -1,0 +1,12 @@
+# Docker's resolver lets nginx start even while a plugin is still starting.
+resolver 127.0.0.11 valid=30s ipv6=off;
+map $http_upgrade $connection_upgrade {
+    default upgrade;
+    '' close;
+}
+server {
+    listen 80;
+    server_name $HUB_HOST;
+    location /.well-known/acme-challenge/ { root /var/www/acme; }
+    location / { $HTTP_LOCATION }
+}

@@ -1,0 +1,132 @@
+name: archivebox-hub
+services:
+  hub:
+    build:
+      context: .
+      args:
+        ABX_PLUGINS_REF: ${ABX_PLUGINS_REF:-9b2c63e6}
+    restart: unless-stopped
+    init: true
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      HUB_BASE_URL: ${HUB_BASE_URL:?Set HUB_BASE_URL in .env}
+      HUB_ROOT: ${PWD}
+      PWD: ${PWD}
+      ACME_EMAIL: ${ACME_EMAIL:-letsencrypt@archivebox.io}
+    # Compose must resolve plugin bind mounts identically inside and outside
+    # the controller. Always run this file from the checkout directory.
+    working_dir: ${PWD}
+    volumes:
+      - ${PWD}:${PWD}
+      - /var/run/docker.sock:/var/run/docker.sock
+    healthcheck:
+      test: [CMD, archivebox-hub, ready]
+      interval: 2s
+      timeout: 2s
+      retries: 60
+    stop_grace_period: 60s
+    mem_limit: 512m
+    cpus: 1
+  nginx:
+    image: nginx:1.28-alpine
+    restart: unless-stopped
+    depends_on:
+      hub:
+        condition: service_healthy
+    ports:
+      - "${HUB_BIND:-0.0.0.0}:80:80"
+      - "${HUB_BIND:-0.0.0.0}:443:443"
+      - "${HUB_BIND:-0.0.0.0}:5780-5784:5780-5784"
+      - "${HUB_BIND:-0.0.0.0}:5790-5799:5790-5799"
+    volumes:
+      - ./data/nginx:/etc/nginx/conf.d:ro
+      - ./data/public:/usr/share/nginx/public:ro
+      - ./data/static:/usr/share/nginx/html:ro
+      - ./data/acme:/var/www/acme:ro
+      - ./data/letsencrypt:/etc/letsencrypt:ro
+    mem_limit: 128m
+    cpus: 0.5
+  certbot:
+    image: certbot/certbot:v5.1.0
+    profiles: [certificates]
+    volumes:
+      - ./data/acme:/var/www/acme
+      - ./data/letsencrypt:/etc/letsencrypt
+
+  archivebox-live:
+    profiles: [live]
+    image: ghcr.io/archivebox/archivebox-unkernel:runtime
+    labels:
+      com.centurylinklabs.watchtower.enable: "true"
+    restart: unless-stopped
+    init: true
+    environment:
+      ARCHIVEBOX_ORIGIN: ${ARCHIVEBOX_ORIGIN:-}
+    volumes:
+      - ${ARCHIVEBOX_LIVE_DIR:-./data/archivebox-live}/runtime:/srv/guest:ro
+      - ${ARCHIVEBOX_LIVE_DIR:-./data/archivebox-live}/artifacts:/srv/runtime/artifacts:ro
+    read_only: true
+    tmpfs:
+      - /tmp
+    mem_limit: 512m
+    pids_limit: 192
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: 5m
+        max-file: '2'
+    networks: [live]
+
+  # Keep each connector's generated state across upgrades. Only the account
+  # PEM is supplied by the operator, mounted read-only outside that state.
+  # Download cert.pem from https://dash.cloudflare.com/argotunnel
+  # and save it at GATUS_TUNNEL_CERT.
+  argo:
+    profiles: [status]
+    image: cloudflare/cloudflared:2026.10.0
+    # Cloudflared also interprets its default log format as a credential
+    # output format on first creation. Clear it for the create-and-run CLI.
+    command: >-
+      tunnel --output= --no-autoupdate --loglevel info --retries 15 --protocol http2
+      --origincert /home/nonroot/cert.pem --overwrite-dns
+      --hostname "${GATUS_TUNNEL_HOSTNAME:-}" --url http://nginx:5780
+      --name "${GATUS_TUNNEL_HOSTNAME:-}"
+    volumes:
+      - cloudflared:/home/nonroot
+      - ${GATUS_TUNNEL_CERT:-./data/gatus-tunnel/cert.pem}:/home/nonroot/cert.pem:ro
+    restart: unless-stopped
+    depends_on: [nginx]
+    cpus: 0.5
+    mem_limit: 256m
+
+  # Download cert.pem from https://dash.cloudflare.com/argotunnel
+  # and save it at ARCHIVEBOX_LIVE_TUNNEL_CERT.
+  argo-live:
+    profiles: [live]
+    image: cloudflare/cloudflared:2026.10.0
+    command: >-
+      tunnel --output= --no-autoupdate --loglevel info --retries 15 --protocol http2
+      --origincert /home/nonroot/cert.pem --overwrite-dns
+      --hostname "${ARCHIVEBOX_LIVE_TUNNEL_HOSTNAME:-}" --url http://archivebox-live:8080
+      --name "${ARCHIVEBOX_LIVE_TUNNEL_HOSTNAME:-}"
+    volumes:
+      - cloudflared-live:/home/nonroot
+      - ${ARCHIVEBOX_LIVE_TUNNEL_CERT:-./data/live-tunnel/cert.pem}:/home/nonroot/cert.pem:ro
+    restart: unless-stopped
+    depends_on: [archivebox-live]
+    networks: [live]
+    cpus: 0.5
+    mem_limit: 256m
+
+networks:
+  live:
+
+volumes:
+  cloudflared:
+  cloudflared-live:

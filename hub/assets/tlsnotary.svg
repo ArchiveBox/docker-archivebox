@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1660" height="615" viewBox="0 0 1660 615" role="img" aria-labelledby="title desc"><title id="title">Attest to page contents</title><desc id="desc">ArchiveBox Server connects to ArchiveBox Hub. TLSNotary owns its listeners and state. WSS · service port 5781; MPC attestation messages; Signed receipt + response hash.</desc><defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="#aa6480"/></marker></defs><rect width="1660" height="615" rx="24" fill="#fcf9f6"/><g font-family="Inter, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif"><text x="30" y="52" font-size="30" fill="#29242a" font-weight="700">Attest to page contents</text>
+<rect x="660" y="355" width="670" height="245" rx="20" fill="#f6eef1" stroke="#e8d9df"/><rect x="30" y="380" width="250" height="200" rx="16" fill="white" stroke="#e2d8dc" stroke-width="1.5"/>
+<g transform="translate(47 396)" fill="none" stroke="#92294d" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="7" rx="2"/><rect x="3" y="14" width="18" height="7" rx="2"/><path d="M7 6.5h.01M7 17.5h.01M11 6.5h6M11 17.5h6"/></g><text x="81" y="415" font-size="20" fill="#29242a" font-weight="650">ArchiveBox Server</text>
+<text x="48" y="458" font-size="16" fill="#71616b" font-weight="400">tlsnotary plugin</text>
+<text x="48" y="485" font-size="16" fill="#71616b" font-weight="400">TLSNOTARY_VERIFIER_URL</text>
+<text x="48" y="512" font-size="16" fill="#71616b" font-weight="400">Saves signed receipts</text>
+<rect x="680" y="380" width="250" height="200" rx="16" fill="#92294d" stroke="#92294d" stroke-width="1.5"/>
+<g transform="translate(697 396)" fill="none" stroke="#f9e9ef" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="2" width="8" height="6" rx="1"/><rect x="2" y="16" width="7" height="6" rx="1"/><rect x="15" y="16" width="7" height="6" rx="1"/><path d="M12 8v5M5.5 16v-3h13v3"/></g><text x="731" y="415" font-size="20" fill="white" font-weight="650">ArchiveBox Hub</text>
+<text x="698" y="458" font-size="16" fill="#f3dce5" font-weight="400">hub.archivebox.io</text>
+<rect x="1060" y="380" width="250" height="200" rx="16" fill="white" stroke="#e2d8dc" stroke-width="1.5"/>
+<g transform="translate(1077 396)" fill="none" stroke="#92294d" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 21 6v6c0 5-9 10-9 10S3 17 3 12V6Z"/><path d="m8 12 3 3 5-6"/></g><text x="1111" y="415" font-size="20" fill="#29242a" font-weight="650">TLSNotary</text>
+<text x="1078" y="458" font-size="16" fill="#71616b" font-weight="400">Gateway: gateway:7047</text>
+<text x="1078" y="485" font-size="16" fill="#71616b" font-weight="400">Verifier: verifier:7047</text>
+<text x="1078" y="512" font-size="14" fill="#71616b" font-weight="400">Signing key: /data/signing.pem</text>
+<path d="M930 480H1060" fill="none" stroke="#aa6480" stroke-width="2.3" marker-end="url(#arrow)" marker-start="url(#arrow)"/><text x="995.0" y="441" font-size="14" fill="#92294d" font-weight="600" text-anchor="middle">WSS</text>
+<text x="995.0" y="462" font-size="14" fill="#92294d" font-weight="600" text-anchor="middle">Attestation</text>
+<path d="M280 480H680" fill="none" stroke="#aa6480" stroke-width="2.3" marker-end="url(#arrow)" marker-start="url(#arrow)"/><text x="480.0" y="441" font-size="14" fill="#92294d" font-weight="600" text-anchor="middle">WSS · service port 5781</text>
+<text x="480.0" y="462" font-size="14" fill="#92294d" font-weight="600" text-anchor="middle">MPC attestation messages</text>
+<text x="480.0" y="508" font-size="14" fill="#71616b" font-weight="400" text-anchor="middle">Signed receipt + response hash</text>
+<rect x="30" y="80" width="250" height="200" rx="16" fill="white" stroke="#e2d8dc" stroke-width="1.5"/>
+<g transform="translate(47 96)" fill="none" stroke="#92294d" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="4" ry="10"/><path d="M2 12h20"/></g><text x="81" y="115" font-size="20" fill="#29242a" font-weight="650">Archived website</text>
+<text x="48" y="158" font-size="16" fill="#71616b" font-weight="400">example.com</text>
+<text x="48" y="185" font-size="16" fill="#71616b" font-weight="400">HTTPS responses</text>
+<path d="M155 380V280" stroke="#aa6480" stroke-width="2.3" marker-start="url(#arrow)" marker-end="url(#arrow)"/><text x="175" y="315" font-size="15" fill="#92294d" font-weight="600">HTTPS requests</text>
+<text x="175" y="340" font-size="15" fill="#71616b" font-weight="400">Page contents</text>
+</g></svg>
