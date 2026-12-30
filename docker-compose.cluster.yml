@@ -25,9 +25,9 @@ services:
             com.centurylinklabs.watchtower.scope: "${COMPOSE_PROJECT_NAME}"
         volumes:
             - ${ARCHIVEBOX_DATA_DIR:-./data}:/data
-        configs:
-            - source: pg_service
-              target: /etc/pg_service.conf
+            # Watchtower preserves bind mounts when replacing containers.
+            # Inline Compose configs disappear on an image-only update.
+            - ./pg_service.conf:/etc/pg_service.conf:ro
         environment: &archivebox-env
             BASE_URL:
             PUID:
@@ -205,15 +205,6 @@ volumes:
     caddy_config:
 
 configs:
-    # libpq applies these to established sockets. connect_timeout alone
-    # cannot detect a lost database route after a successful connection.
-    pg_service:
-        content: |
-            [archivebox]
-            tcp_user_timeout=15000
-            keepalives_idle=10
-            keepalives_interval=5
-            keepalives_count=3
     caddy:
         content: |
             {

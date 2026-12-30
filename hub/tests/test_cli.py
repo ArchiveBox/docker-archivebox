@@ -73,10 +73,15 @@ def test_production_profiles(profiles, expected):
     for name in {"archivebox", "web"} & services.keys():
         app = services[name]
         assert app["environment"]["PGSERVICEFILE"] == "/etc/pg_service.conf"
-        assert app["configs"] == [
-            {"source": "pg_service", "target": "/etc/pg_service.conf"}
+        (service_file,) = [
+            volume
+            for volume in app["volumes"]
+            if volume["target"] == "/etc/pg_service.conf"
         ]
-        assert "tcp_user_timeout=15000" in config["configs"]["pg_service"]["content"]
+        assert service_file["type"] == "bind"
+        assert service_file["read_only"] is True
+        assert Path(service_file["source"]) == ROOT / "pg_service.conf"
+        assert "tcp_user_timeout=15000" in Path(service_file["source"]).read_text()
         assert "PGSSLROOTCERT" not in app["environment"]
     if "hub" in services:
         hub = services["hub"]
