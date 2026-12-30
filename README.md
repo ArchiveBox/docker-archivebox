@@ -36,9 +36,70 @@ Choose a row for a fresh installation. Set `COMPOSE_PROFILES` separately on each
 
 1. **One host** can use SQLite and local storage. For public access through Cloudflare, replace `archivebox,watchtower` with `archivebox-server` and set up the tunnel below.
 2. **On each cluster host**, install [Tailscale](https://tailscale.com/download/linux), run `sudo tailscale up` and set `NODE_IP` to the output of `tailscale ip -4`. Give each host its own `ARCHIVEBOX_MACHINE_ID` and data directory. Use the same PostgreSQL database and shared snapshot storage on every node. Allow clients to reach TCP 15432 on the database hosts. Allow those hosts to reach each other on TCP 2379, 2380, 8008 and 15432.
-3. **On database hosts**, put the shared CA certificate and each host's own certificate and key in `TLS_DIR` as `ca.crt`, `node.crt` and `node.key`. Include the host's Tailscale IP and 127.0.0.1 in its certificate. Set `ETCD_HOSTS`, `ETCD_INITIAL_CLUSTER` and the clients' `ARCHIVEBOX_DATABASE_HOST` to cover just Lime for two hosts, or Lime, Lemon and Cabbage for three or four. Two hosts still depend on Lime for the database. Three voters can [maintain quorum](https://etcd.io/docs/v3.5/faq/) after losing one host.
-4. **For the shared tunnel**, download [cert.pem](https://dash.cloudflare.com/argotunnel) to `./etc/cloudflared/cert.pem` on the setup machine. Set `export TUNNEL_ORIGIN_CERT="$PWD/etc/cloudflared/cert.pem"` and run `cloudflared tunnel create --credentials-file ./etc/cloudflared/tunnel.json archivebox` once and `cloudflared tunnel route dns archivebox "$ARCHIVEBOX_ADMIN_HOST"` for the public hostname. Copy the resulting [tunnel credential](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/do-more-with-tunnels/local-management/tunnel-permissions/) to `TUNNEL_CREDENTIALS` on each primary and standby. Set the same `TUNNEL_ID` and `TUNNEL_PUBLIC_URL` on those hosts.
-5. **For the optional services**, Lime uses `CHATBOT_TUNNEL_DIR/cert.pem`. Lemon keeps the signing key at `hub/data/tlsnotary/signing.pem` and its tunnel credential at `hub/data/plugins/tlsnotary/hub/cloudflared/credentials.json`. Cabbage uses `GATUS_TUNNEL_CERT` and `ARCHIVEBOX_LIVE_TUNNEL_CERT` for its [Hub tunnels](#hosting-an-archivebox-hub-with-cloudflare). Brussel uses Caddy for public HTTPS. Point its hostname at Brussel and allow inbound TCP 80 and 443.
+3. **On database hosts**, set `ETCD_HOSTS`, `ETCD_INITIAL_CLUSTER` and the clients’ `ARCHIVEBOX_DATABASE_HOST` to cover Lime for two hosts, or Lime, Lemon and Cabbage for three or four. Three voters keep [quorum](https://etcd.io/docs/v3.6/faq/) after losing one host. Give each member its own certificate and key in `TLS_DIR`.
+
+   <details>
+   <summary>Initialize a new PostgreSQL cluster</summary>
+
+   ```bash
+   # Issue one certificate per member on a trusted machine. Keep ca.key offline.
+   umask 077
+   openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -keyout ca.key -out ca.crt -days 3650 -subj /CN=ArchiveBox
+   # Replace these pairs with ARCHIVEBOX_MACHINE_ID=NODE_IP for each database host.
+   for member in lime=100.100.230.102 lemon=100.103.77.18 cabbage=100.66.141.33; do
+       name=${member%=*}
+       ip=${member#*=}
+       mkdir -p "$name/tls"
+       cp ca.crt "$name/tls/"
+       openssl req -new -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -keyout "$name/tls/node.key" -out "$name/node.csr" -subj "/CN=$name"
+       openssl x509 -req -in "$name/node.csr" -CA ca.crt -CAkey ca.key -CAcreateserial -days 3650 -extfile <(echo "subjectAltName=IP:$ip,IP:127.0.0.1") -out "$name/tls/node.crt"
+   done
+   ```
+
+   ```bash
+   # Copy each member's tls/ directory to that host before starting etcd.
+   sudo install -d -m 700 -o 1000 -g 1000 ./postgres
+   sudo chown -R 1000:1000 ./tls
+   docker compose up -d etcd
+   ```
+
+   ```bash
+   # Once all voters are up, start PostgreSQL on the preferred leader, then on the replicas.
+   docker compose up -d --wait postgres
+   docker compose exec postgres patronictl -c /etc/patroni.yml list
+   ```
+
+   ```bash
+   # Once on the leader. Enter ARCHIVEBOX_DATABASE_PASSWORD at the prompt.
+   docker compose exec postgres createuser --pwprompt archivebox
+   docker compose exec postgres createdb --owner=archivebox archivebox
+   ```
+
+   </details>
+
+4. **For the shared tunnel**, download [cert.pem](https://dash.cloudflare.com/argotunnel) to `./etc/cloudflared/cert.pem` on the setup machine. Use the same [tunnel credential](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/do-more-with-tunnels/local-management/tunnel-permissions/), `TUNNEL_ID` and `TUNNEL_PUBLIC_URL` on every primary and standby.
+
+   <details>
+   <summary>Create the tunnel and route wildcard DNS</summary>
+
+   ```bash
+   # Once per collection, replace example.org with your BASE_URL hostname.
+   domain=example.org
+   export TUNNEL_ORIGIN_CERT="$PWD/etc/cloudflared/cert.pem"
+   cloudflared tunnel create --credentials-file ./etc/cloudflared/tunnel.json archivebox
+   # A wildcard covers admin, web, api and the separate snap-* replay hosts.
+   cloudflared tunnel route dns archivebox "$domain"
+   cloudflared tunnel route dns archivebox "*.$domain"
+   ```
+
+   ```bash
+   # On each primary and standby, install the same tunnel.json for cloudflared.
+   sudo install -o 65532 -g 65532 -m 600 /path/to/tunnel.json ./etc/cloudflared/tunnel.json
+   ```
+
+   </details>
+
+5. **For the optional services**, On Lime, set the [Chat Bot console password](http://127.0.0.1:5798/) with `chatbot` before enabling `chatbot-public`. Give cloudflared (UID 65532) access to `CHATBOT_TUNNEL_DIR/cert.pem` and write access to its directory. Lemon keeps the signing key at `hub/data/tlsnotary/signing.pem` and its tunnel credential at `hub/data/plugins/tlsnotary/hub/cloudflared/credentials.json`. Cabbage uses `GATUS_TUNNEL_CERT` and `ARCHIVEBOX_LIVE_TUNNEL_CERT` for its [Hub tunnels](#hosting-an-archivebox-hub-with-cloudflare). Brussel uses Caddy for public HTTPS. Point its hostname at Brussel and allow inbound TCP 80 and 443.
 
 Check each selection with `docker compose config --services` before starting it. For Caddy and Hub on the same host, set `CADDY_BIND` and `HUB_BIND` to different addresses.
 
