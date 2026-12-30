@@ -201,12 +201,6 @@ services:
             - ${CHATBOT_TUNNEL_DIR:-./etc/cloudflared}:/etc/cloudflared
         restart: always
 
-networks:
-    default:
-        # Hosts with per-bridge firewall rules need a stable interface name.
-        driver_opts:
-            com.docker.network.bridge.name: ${ARCHIVEBOX_BRIDGE:-}
-
 volumes:
     caddy_data:
     caddy_config:

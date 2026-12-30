@@ -82,11 +82,9 @@ services:
             retries: 5
             start_period: 60s
 
-# A database firewall can match this bridge independently of the web service.
+# Keep the database separate from the application containers.
 networks:
     postgres:
-        driver_opts:
-            com.docker.network.bridge.name: ${POSTGRES_BRIDGE:-}
 
 configs:
     postgresql:

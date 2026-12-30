@@ -1,10 +1,4 @@
-# Preserve the bridge name used by the NAS firewall. Resolve service names
-# through Docker and keep external queries off the host's LAN resolver.
-networks:
-    default:
-        driver_opts:
-            com.docker.network.bridge.name: br-abx-node
-
+# Keep external queries off the LAN resolver.
 x-dns: &dns
     dns: [1.1.1.1, 1.0.0.1]
 
