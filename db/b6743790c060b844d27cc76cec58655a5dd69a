@@ -1,0 +1,19 @@
+.env.example
+  s_eeff9a43a5d551::t_a3b4a5916c275a 21,24-34,38-39,45,48,88-99,103-104,110,121
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "dbb6743790c060b844d27cc76cec58655a5dd69a",
+  "prompts": {},
+  "sessions": {
+    "s_eeff9a43a5d551": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b9b3-db92-77c2-951e-24d23c5317cb",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Nick Sweeting <git@sweeting.me>"
+    }
+  }
+}
