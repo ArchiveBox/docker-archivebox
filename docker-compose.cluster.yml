@@ -3,7 +3,7 @@ services:
     archivebox: &archivebox
         # Compose selects whole services. Keep the web-only command separate
         # so selecting that role never starts a second server with workers.
-        profiles: [archivebox, archivebox-server, archivebox-server-standby, argo, argo-fallback]
+        profiles: [archivebox, archivebox-server, archivebox-server-standby, archivebox-argo, archivebox-argo-standby]
         image: archivebox/archivebox:${ARCHIVEBOX_TAG:-dev}
         restart: unless-stopped
         stop_grace_period: 90s
@@ -114,8 +114,8 @@ services:
 
     # Download cert.pem from https://dash.cloudflare.com/argotunnel to create the tunnel.
     # Copy its tunnel.json to each replica so they join the same tunnel without changing DNS.
-    argo:
-        profiles: [argo, archivebox-server]
+    archivebox-argo:
+        profiles: [archivebox-argo, archivebox-server]
         image: cloudflare/cloudflared:2026.10.0
         depends_on: &archivebox-ready
             archivebox:
@@ -135,8 +135,8 @@ services:
 
     # Download cert.pem from https://dash.cloudflare.com/argotunnel for initial setup.
     # Only the standby needs curl and a shell to start and stop its connector.
-    argo-fallback:
-        profiles: [argo-fallback, archivebox-server-standby]
+    archivebox-argo-standby:
+        profiles: [archivebox-argo-standby, archivebox-server-standby]
         build:
             context: ./hub
             dockerfile_inline: |
@@ -186,7 +186,7 @@ services:
             - ${CHATBOT_DIR:-./archivebox-chat-bot}:/data
 
     # Download cert.pem from https://dash.cloudflare.com/argotunnel
-    argo-chatbot:
+    archivebox-chat-bot-argo:
         profiles: [chatbot-public]
         image: cloudflare/cloudflared
         depends_on:

@@ -32,7 +32,7 @@ while true; do
             previous=$key
         elif (( SECONDS - since >= 300 )) && jq -e '.lag == 0' <<<"$state" >/dev/null; then
             # Require the observed leader to still own the lock. Never force
-            # failover or retry a stale request if the topology changed.
+            # a promotion or retry a stale request if the topology changed.
             echo "Requesting Patroni switchover: $key"
             "${client[@]}" --max-time 60 -H 'Content-Type: application/json' \
                 --data "$(jq -c '{leader,candidate}' <<<"$state")" "$api/switchover" || echo "Switchover not confirmed" >&2

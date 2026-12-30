@@ -112,7 +112,7 @@ services:
   # PEM is supplied by the operator, mounted read-only outside that state.
   # Download cert.pem from https://dash.cloudflare.com/argotunnel
   # and save it at GATUS_TUNNEL_CERT.
-  argo-status:
+  gatus-argo:
     profiles: [status]
     image: cloudflare/cloudflared:2026.10.0
     # Cloudflared also interprets its default log format as a credential
@@ -133,7 +133,7 @@ services:
 
   # Download cert.pem from https://dash.cloudflare.com/argotunnel
   # and save it at ARCHIVEBOX_LIVE_TUNNEL_CERT.
-  argo-live:
+  archivebox-live-argo:
     profiles: [live]
     image: cloudflare/cloudflared:2026.10.0
     command: >-

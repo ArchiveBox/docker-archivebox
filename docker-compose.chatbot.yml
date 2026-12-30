@@ -15,5 +15,5 @@ services:
             FORWARDED_ALLOW_IPS: "127.0.0.1,${CHATBOT_SUBNET}"
         labels:
             com.centurylinklabs.watchtower.scope: "${COMPOSE_PROJECT_NAME}"
-    argo-chatbot:
+    archivebox-chat-bot-argo:
         dns: [1.1.1.1, 1.0.0.1]

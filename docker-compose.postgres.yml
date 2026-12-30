@@ -120,7 +120,7 @@ configs:
               keyfile: /tls/node.key
               cacert: /tls/ca.crt
             tags:
-              failover_priority: ${FAILOVER_PRIORITY:-1}
+              failover_priority: ${POSTGRESQL_PRIORITY:-1}
             bootstrap:
               initdb:
                 - data-checksums

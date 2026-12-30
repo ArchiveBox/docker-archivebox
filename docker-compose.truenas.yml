@@ -41,7 +41,7 @@ services:
             com.centurylinklabs.watchtower.lifecycle.post-update: >-
                 timeout 90 sh -c 'until curl --silent --fail --max-time 3 -H "Host: ${ARCHIVEBOX_ADMIN_HOST}"
                 http://127.0.0.1:5797/health/ | grep -q OK; do sleep 1; done'
-    argo:
+    archivebox-argo:
         <<: *dns
         labels:
             com.centurylinklabs.watchtower.scope: "${COMPOSE_PROJECT_NAME}"
