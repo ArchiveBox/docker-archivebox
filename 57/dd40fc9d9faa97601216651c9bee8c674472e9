@@ -1,0 +1,21 @@
+docker-compose.postgres.yml
+  s_eeff9a43a5d551::t_a5a53429401d8b 85
+docker-compose.truenas.yml
+  s_eeff9a43a5d551::t_56e88360d91fc2 1
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "57dd40fc9d9faa97601216651c9bee8c674472e9",
+  "prompts": {},
+  "sessions": {
+    "s_eeff9a43a5d551": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b9b3-db92-77c2-951e-24d23c5317cb",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Nick Sweeting <git@sweeting.me>"
+    }
+  }
+}
