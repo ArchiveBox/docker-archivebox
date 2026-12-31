@@ -1,0 +1,23 @@
+.env.example
+  s_a39450346c4da2::t_1d9f85de0d7c2f 71-74
+docker-compose.intel.yml
+  s_a39450346c4da2::t_1d9f85de0d7c2f 1-7
+docker-compose.yml
+  s_a39450346c4da2::t_1d9f85de0d7c2f 21
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e39291132530e32e4e3eba4a2886a2f1c676ca34",
+  "prompts": {},
+  "sessions": {
+    "s_a39450346c4da2": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a22b49-4e89-7803-99b7-aad86f0c4e90",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Nick Sweeting <git@sweeting.me>"
+    }
+  }
+}
