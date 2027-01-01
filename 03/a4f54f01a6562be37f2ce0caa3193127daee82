@@ -1,0 +1,19 @@
+docker-compose.yml
+  s_2cf435ee058639::t_85b41f9cb9d7e4 25-26
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "03a4f54f01a6562be37f2ce0caa3193127daee82",
+  "prompts": {},
+  "sessions": {
+    "s_2cf435ee058639": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c6a5-5896-7562-9855-cdcf73958cae",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Nick Sweeting <git@sweeting.me>"
+    }
+  }
+}
