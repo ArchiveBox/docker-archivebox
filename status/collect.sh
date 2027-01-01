@@ -4,6 +4,8 @@ set -euo pipefail
 cd "$(dirname "$0")"
 # shellcheck source=/dev/null
 source .env
+# Match the machine IDs in response headers and the existing Gatus heartbeat.
+export NODE1=${NODE1:-node1} NODE2=${NODE2:-node2} NODE3=${NODE3:-node3} NODE4=${NODE4:-node4}
 # Sourced assignments are otherwise invisible to the Node collectors.
 export GH_TOKEN
 # Keep the collector credentials and cache outside the directory nginx serves.
@@ -60,7 +62,7 @@ if [[ -f "$public"/deployment.json ]]; then
 fi
 nodes=$(jq -n --arg deployed "$deployed" --arg version "$version" --arg health "$health" --argjson now "$now" --argjson prev "$previous" '
     def observed: (. // {}) | if $now - (.observed_at // 0) > 180 then .health="unknown" else . end;
-    {lime:($prev.lime|observed),lemon:($prev.lemon|observed),cabbage:{deployed:$deployed,version:$version,health:$health,observed_at:$now}}')
+    {($ENV.NODE1):($prev[$ENV.NODE1]|observed),($ENV.NODE2):($prev[$ENV.NODE2]|observed),($ENV.NODE3):{deployed:$deployed,version:$version,health:$health,observed_at:$now}}')
 headers=$(mktemp)
 trap 'rm -f "$headers"' EXIT
 # Read the version from the web UI so a proxy error or a response from
@@ -77,16 +79,16 @@ observe_web_node() {
         '.[$host]+={deployed:$sha,version:$release,health:"healthy",observed_at:$now}' <<< "$nodes")
 }
 for _ in {1..6}; do
-    observe_web_node https://web.archivebox.io lime lemon || continue
-    if jq -e --argjson now "$now" '.lime.observed_at==$now and .lemon.observed_at==$now' <<< "$nodes" >/dev/null; then break; fi
+    observe_web_node https://web.archivebox.io "$NODE1" "$NODE2" || continue
+    if jq -e --argjson now "$now" '.[$ENV.NODE1].observed_at==$now and .[$ENV.NODE2].observed_at==$now' <<< "$nodes" >/dev/null; then break; fi
 done
 
-# Brussel serves a separate hostname. A web-only server has no runner heartbeat.
+# Node 4 serves a separate hostname. A web-only server has no runner heartbeat.
 state=unhealthy
-if [[ $(curl -fsS --max-time 5 https://digestbox.io/ready/) == OK ]] && observe_web_node https://digestbox.io brussel; then
+if [[ $(curl -fsS --max-time 5 https://digestbox.io/ready/) == OK ]] && observe_web_node https://digestbox.io "$NODE4"; then
     state=healthy
 fi
-nodes=$(jq --arg state "$state" '.brussel.health=$state' <<< "$nodes")
+nodes=$(jq --arg state "$state" '.[$ENV.NODE4].health=$state' <<< "$nodes")
 
 branches='{}'
 if [[ -f data/branches.json ]]; then branches=$(cat data/branches.json); fi
@@ -118,7 +120,7 @@ jq -n --argjson now "$now" --arg deployed "$deployed" --arg version "$version" -
   --arg health "$health" --arg started_at "$started_at" --argjson health_interval "$health_interval" \
   --argjson nodes "$nodes" --argjson total "$total" --argjson available "$available" --argjson branches "$branches" --slurpfile builds <(printf '%s\n' "$builds") \
   --slurpfile repo_ci <(printf '%s\n' "$repos") \
-  '{updated_at:$now,host:"cabbage",nodes:$nodes,deployed:$deployed,version:$version,image:$image,image_ref:$image_ref,health:$health,started_at:$started_at,health_interval:$health_interval,branches:$branches,builds:$builds[0],
+  '{updated_at:$now,host:$ENV.NODE3,nodes:$nodes,deployed:$deployed,version:$version,image:$image,image_ref:$image_ref,health:$health,started_at:$started_at,health_interval:$health_interval,branches:$branches,builds:$builds[0],
     repos:[($repo_ci[0].repos // [])[] | del(.history, .job_history)],
     disk:{path:"/",total_bytes:$total,available_bytes:$available,
           available_gib:(($available/1073741824*10|floor)/10),free_percent:(($available/$total*1000|floor)/10),
@@ -128,4 +130,4 @@ mv "$public"/deployment.json.tmp "$public"/deployment.json
 # A missed heartbeat is marked failed by Gatus after three minutes.
 printf 'header = "Authorization: Bearer %s"\n' "$COLLECTOR_TOKEN" |
     curl --config - -fsS --max-time 15 -X POST \
-    'http://127.0.0.1:5780/api/v1/endpoints/cabbage_deployment-collector/external?success=true' >/dev/null
+    "http://127.0.0.1:5780/api/v1/endpoints/${NODE3}_deployment-collector/external?success=true" >/dev/null

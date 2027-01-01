@@ -27,7 +27,7 @@ For a production deployment, [clone this repository](#initial-setup), copy [.env
 
 Choose a row for a fresh installation. Set `COMPOSE_PROFILES` separately on each host. The fourth row includes the optional services we run in production.
 
-| Hosts | Lime | Lemon | Cabbage | Brussel |
+| Hosts | Node 1 | Node 2 | Node 3 | Node 4 |
 | --- | --- | --- | --- | --- |
 | 1 | `archivebox,watchtower` | | | |
 | 2 | `archivebox-server,postgres` | `archivebox-server` | | |
@@ -36,7 +36,7 @@ Choose a row for a fresh installation. Set `COMPOSE_PROFILES` separately on each
 
 1. **One host** can use SQLite and local storage. For public access through Cloudflare, replace `archivebox,watchtower` with `archivebox-server` and set up the tunnel below.
 2. **On each cluster host**, install [Tailscale](https://tailscale.com/download/linux), run `sudo tailscale up` and set `NODE_IP` to the output of `tailscale ip -4`. Give each host its own `ARCHIVEBOX_MACHINE_ID` and data directory. Use the same PostgreSQL database and shared snapshot storage on every node. Allow clients to reach TCP 15432 on the database hosts. Allow those hosts to reach each other on TCP 2379, 2380, 8008 and 15432.
-3. **On database hosts**, set `ETCD_HOSTS`, `ETCD_INITIAL_CLUSTER` and the clients’ `ARCHIVEBOX_DATABASE_HOST` to cover Lime for two hosts, or Lime, Lemon and Cabbage for three or four. Three voters keep [quorum](https://etcd.io/docs/v3.6/faq/) after losing one host. Give each member its own certificate and key in `TLS_DIR`.
+3. **On database hosts**, set `ETCD_HOSTS`, `ETCD_INITIAL_CLUSTER` and the clients’ `ARCHIVEBOX_DATABASE_HOST` to cover Node 1 for two hosts, or Node 1, Node 2 and Node 3 for three or four. Three voters keep [quorum](https://etcd.io/docs/v3.6/faq/) after losing one host. Give each member its own certificate and key in `TLS_DIR`.
 
    <details>
    <summary>Initialize a new PostgreSQL cluster</summary>
@@ -46,7 +46,7 @@ Choose a row for a fresh installation. Set `COMPOSE_PROFILES` separately on each
    umask 077
    openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -keyout ca.key -out ca.crt -days 3650 -subj /CN=ArchiveBox
    # Replace these pairs with ARCHIVEBOX_MACHINE_ID=NODE_IP for each database host.
-   for member in lime=100.100.230.102 lemon=100.103.77.18 cabbage=100.66.141.33; do
+   for member in node1=192.0.2.1 node2=192.0.2.2 node3=192.0.2.3; do
        name=${member%=*}
        ip=${member#*=}
        mkdir -p "$name/tls"
@@ -99,7 +99,7 @@ Choose a row for a fresh installation. Set `COMPOSE_PROFILES` separately on each
 
    </details>
 
-5. **For the optional services**, On Lime, set the [Chat Bot console password](http://127.0.0.1:5798/) with `chatbot` before enabling `chatbot-public`. Give cloudflared (UID 65532) access to `CHATBOT_TUNNEL_DIR/cert.pem` and write access to its directory. Lemon keeps the signing key at `hub/data/tlsnotary/signing.pem` and its tunnel credential at `hub/data/plugins/tlsnotary/hub/cloudflared/credentials.json`. Cabbage uses `GATUS_TUNNEL_CERT` and `ARCHIVEBOX_LIVE_TUNNEL_CERT` for its [Hub tunnels](#hosting-an-archivebox-hub-with-cloudflare). Brussel uses Caddy for public HTTPS. Point its hostname at Brussel and allow inbound TCP 80 and 443.
+5. **For the optional services**, On Node 1, set the [Chat Bot console password](http://127.0.0.1:5798/) with `chatbot` before enabling `chatbot-public`. Give cloudflared (UID 65532) access to `CHATBOT_TUNNEL_DIR/cert.pem` and write access to its directory. Node 2 keeps the signing key at `hub/data/tlsnotary/signing.pem` and its tunnel credential at `hub/data/plugins/tlsnotary/hub/cloudflared/credentials.json`. Node 3 uses `GATUS_TUNNEL_CERT` and `ARCHIVEBOX_LIVE_TUNNEL_CERT` for its [Hub tunnels](#hosting-an-archivebox-hub-with-cloudflare). Node 4 uses Caddy for public HTTPS. Point its hostname at Node 4 and allow inbound TCP 80 and 443.
 
 Check each selection with `docker compose config --services` before starting it. For Caddy and Hub on the same host, set `CADDY_BIND` and `HUB_BIND` to different addresses.
 
@@ -297,7 +297,7 @@ docker compose up -d --build --wait
 
 [![Running ArchiveBox Hub homepage and embedded status checks.](hub/assets/screenshots/hub.jpg)](hub/assets/screenshots/hub.jpg)
 
-<sub>Real Docker deployment on `walnut.local`, captured December 3, 2026; plugin deployments are discovered automatically...</sub>
+<sub>Real Docker deployment on `hub.local`, captured January 1, 2027; plugin deployments are discovered automatically...</sub>
 
 ```bash
 docker compose exec hub archivebox-hub --version
@@ -598,7 +598,7 @@ GATUS_TUNNEL_CERT=./etc/cloudflared/cert.pem
 
 ### Local development
 
-- Use `HUB_BASE_URL=http://walnut.local` (substitute a reachable development hostname), `HUB_TLS=off`, and `HUB_BIND=127.0.0.1`.
+- Use `HUB_BASE_URL=http://hub.local` (substitute a reachable development hostname), `HUB_TLS=off`, and `HUB_BIND=127.0.0.1`.
 - Gatus must resolve that hostname to nginx; add the same Docker network alias when using a local name. `.localhost` resolves inside each container.
 - The screenshots show this local deployment and its retained check history.
 

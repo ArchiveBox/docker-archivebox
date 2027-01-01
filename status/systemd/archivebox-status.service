@@ -1,5 +1,5 @@
 [Unit]
-Description=Collect public ArchiveBox deployment and Cabbage disk metadata
+Description=Collect public ArchiveBox deployment and Node 3 disk metadata
 After=docker.service network-online.target
 Wants=network-online.target
 

@@ -141,9 +141,9 @@ summary.job-count{display:list-item;cursor:pointer}
   <div id="repo-cards" class="repo-grid"></div>
 </section>
 <p id="freshness">Loading current deployment…</p>
-<section><h2>GitHub branch comparison</h2><table class="branch-table" role="table"><thead><tr><th>Branch</th><th>Head commit</th><th>Cabbage relative to head</th></tr></thead><tbody id="branches"></tbody></table><p id="branch-time" class="muted"></p></section>
-<section><h2>Cabbage disk space</h2><p id="disk"></p><progress id="disk-bar" max="100"></progress><p class="muted">Root filesystem (/). The status check fails below 10 GiB or 10% available.</p></section>
-<p class="muted">Lime and Lemon serve web.archivebox.io. Cabbage is the standby and hosts monitoring. Brussel serves the web UI and REST API at digestbox.io.</p>
+<section><h2>GitHub branch comparison</h2><table class="branch-table" role="table"><thead><tr><th>Branch</th><th>Head commit</th><th>Node 3 relative to head</th></tr></thead><tbody id="branches"></tbody></table><p id="branch-time" class="muted"></p></section>
+<section><h2>Node 3 disk space</h2><p id="disk"></p><progress id="disk-bar" max="100"></progress><p class="muted">Root filesystem (/). The status check fails below 10 GiB or 10% available.</p></section>
+<p class="muted">Node 1 and Node 2 serve web.archivebox.io. Node 3 is the standby and hosts monitoring. Node 4 serves the web UI and REST API at digestbox.io.</p>
 <script type="module">
 import {currentBuilds, dockerBuild, earlyPublish, failed, github, jobStage, repo, requiredCI} from '/builds.mjs';
 
@@ -505,7 +505,7 @@ function renderNodes() {
     const health = fresh ? node.health : 'unknown';
     card.append(element('strong', host), element('span', health, 'health ' + health));
     const observed = node.deployed && Date.now() / 1000 - node.observed_at <= 180;
-    const role = host === 'cabbage' ? 'Standby' : host === 'brussel' ? 'digestbox.io' : 'Public';
+    const role = host === 'node3' ? 'Standby' : host === 'node4' ? 'digestbox.io' : 'Public';
     card.append(element('small', role + (observed && target && node.deployed !== target ? ' · Update pending' : '')));
     if (observed) {
       const commit = element('code');

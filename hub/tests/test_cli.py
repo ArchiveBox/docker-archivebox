@@ -183,17 +183,17 @@ def test_default_services_and_url_changes_preserve_state(tmp_path):
     state.write_text("persisted service history\n")
     result = generate(
         tmp_path,
-        HUB_BASE_URL="https://archivebox.hub.sweeting.me",
-        HUB_SERVICE_URLS='{"tlsnotary":"https://tlsnotary.sweeting.me"}',
+        HUB_BASE_URL="https://archivebox.hub.example.org",
+        HUB_SERVICE_URLS='{"tlsnotary":"https://tlsnotary.example.org"}',
     )
     assert result.returncode == 0, result.stderr
     assert state.read_text() == "persisted service history\n"
     html = (tmp_path / "hub/data/static/index.html").read_text()
-    assert "https://archivebox.hub.sweeting.me:5780" in html
-    assert "https://tlsnotary.sweeting.me" in html
+    assert "https://archivebox.hub.example.org:5780" in html
+    assert "https://tlsnotary.example.org" in html
     assert "https://hub.archivebox.io" not in html
     assert (
-        '<iframe title="Service status" src="https://archivebox.hub.sweeting.me:5780"'
+        '<iframe title="Service status" src="https://archivebox.hub.example.org:5780"'
         in html
     )
     # Exercise the actual monitoring plugin against discovery output.
@@ -202,14 +202,14 @@ def test_default_services_and_url_changes_preserve_state(tmp_path):
         [sys.executable, str(tmp_path / "hub/data/plugins/gatus/hub/configure.py")],
         env={
             **os.environ,
-            "HUB_BASE_URL": "https://archivebox.hub.sweeting.me",
+            "HUB_BASE_URL": "https://archivebox.hub.example.org",
             "HUB_SERVICES": str(tmp_path / "hub/data/services.json"),
             "GATUS_CONFIG_PATH": str(output),
         },
         check=True,
     )
     checks = yaml.safe_load(output.read_text())
-    assert any(e["url"] == "https://tlsnotary.sweeting.me" for e in checks["endpoints"])
+    assert any(e["url"] == "https://tlsnotary.example.org" for e in checks["endpoints"])
     assert not any("wireguard://" in e["url"] for e in checks["endpoints"])
     subprocess.run(
         [

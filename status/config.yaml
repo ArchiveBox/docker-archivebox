@@ -8,10 +8,10 @@ ui:
   header: ArchiveBox
   link: https://archivebox.io
   dashboard-heading: ArchiveBox service status
-  dashboard-subheading: "Checked every minute from Cabbage. Open a service for latency and uptime history (7d / 30d). History begins October 12, 2026."
+  dashboard-subheading: "Checked every minute from Node 3. Open a service for latency and uptime history (7d / 30d). History begins October 12, 2026."
   default-sort-by: group
   buttons:
-    - name: "Cabbage: deployed commit, branch heads & disk space"
+    - name: "Node 3: deployed commit, branch heads & disk space"
       link: /deployment.html
     - name: GitHub
       link: https://github.com/ArchiveBox/ArchiveBox
@@ -58,11 +58,11 @@ endpoints:
     conditions: ["[STATUS] == 200", "[RESPONSE_TIME] < 10000"]
   - name: Image hosting
     group: Services
-    url: https://imgur.zervice.io/00VKXsVh.jpg
+    url: https://archivebox.io/assets/icon.png
     interval: 1m
     conditions: ["[STATUS] == 200"]
   - name: Disk free
-    group: Cabbage
+    group: Node3
     url: http://nginx:5780/deployment.json
     interval: 1m
     ui:
@@ -125,14 +125,14 @@ endpoints:
     url: https://digestbox.io/
     interval: 1m
     conditions: ["[STATUS] == 200", "[RESPONSE_TIME] < 10000"]
-  - name: Sweeting
+  - name: Example
     group: Landing pages
-    url: https://sweeting.me/
+    url: https://example.org/
     interval: 1m
     conditions: ["[STATUS] == 200", "[RESPONSE_TIME] < 10000"]
 external-endpoints:
   - name: Deployment collector
-    group: Cabbage
+    group: Node3
     token: "${COLLECTOR_TOKEN}"
     heartbeat:
       interval: 3m
