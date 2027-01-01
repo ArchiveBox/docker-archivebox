@@ -137,7 +137,7 @@ configs:
                 postgresql:
                   use_pg_rewind: true
                   parameters:
-                    max_connections: 180
+                    max_connections: 300
                     max_wal_senders: 12
                     max_replication_slots: 12
                     # Rewind may start before the last replayed transaction.
