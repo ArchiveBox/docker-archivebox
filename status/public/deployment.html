@@ -14,6 +14,13 @@
 .node:has(.offline){border-color:#e76d5388}
 .node small{width:100%;color:GrayText}
 .node code{margin-left:auto}
+#postgres{display:grid;grid-template-columns:auto 1fr 1fr;gap:12px 28px;align-items:center;padding:12px 16px;margin:16px 0;font-size:.875rem;font-variant-numeric:tabular-nums}
+#postgres small{display:block;color:GrayText}
+#postgres label{display:flex;justify-content:space-between;gap:8px}
+#postgres progress:not([hidden]){display:block;height:12px;margin-top:4px;accent-color:#27a566}
+#postgres .bad progress{accent-color:#e76d53}
+#replicas{display:flex;gap:4px 20px;flex-wrap:wrap;text-transform:capitalize}
+@media(max-width:740px){#postgres{grid-template-columns:1fr;gap:8px}#postgres small{display:inline;margin-left:8px}}
 @media(max-width:920px){#nodes{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:520px){#nodes{grid-template-columns:1fr;gap:6px}.node{padding:8px 12px}.node small{width:auto}.node .health{order:3}.node code{margin:0}}
 .build-row{display:grid;grid-template-columns:8rem minmax(0,1fr);align-items:start;gap:12px;padding:16px 0}
@@ -128,6 +135,14 @@ summary.job-count{display:list-item;cursor:pointer}
 <a href="/">← Service status & latency charts</a>
 <h1>ArchiveBox cluster</h1>
 <div id="nodes" aria-label="ArchiveBox nodes"></div>
+<section id="postgres" aria-label="PostgreSQL">
+  <div><strong>PostgreSQL</strong><small id="pg-time"></small></div>
+  <div id="connections">
+    <label for="pg-usage">Connections <strong id="pg-count">—</strong></label>
+    <progress id="pg-usage" hidden></progress>
+  </div>
+  <div>Replication lag<div id="replicas">—</div></div>
+</section>
 <section class="builds" aria-label="Docker build status">
   <div class="build-row" role="group" aria-labelledby="tag-dev"><div><code class="build-tag" id="tag-dev">:dev</code><a class="build-source" hidden></a></div><ol class="build-flow" id="flow-dev"></ol></div>
   <div class="build-row" role="group" aria-labelledby="tag-dev-unstable"><div><code class="build-tag" id="tag-dev-unstable">:dev-unstable</code><a class="build-source" hidden></a></div><ol class="build-flow" id="flow-dev-unstable"></ol></div>
@@ -897,11 +912,33 @@ function renderBranches() {
   }
   document.querySelector('#branch-time').textContent = `GitHub checked ${new Date(latest.branches.checked_at * 1000).toLocaleString()}`;
 }
-function freshness() {
+function renderPostgres(stale) {
+  const db = stale ? null : latest.postgres;
+  const usage = db?.connections;
+  document.querySelector('#pg-time').textContent = stale ? 'Stale' : new Date(latest.updated_at * 1000).toLocaleTimeString();
+  document.querySelector('#pg-count').textContent = usage ? `${usage.used} / ${usage.limit} · ${usage.percent}%` : 'Unknown';
+  document.querySelector('#connections').classList.toggle('bad', !usage || usage.percent >= 80);
+  const bar = document.querySelector('#pg-usage');
+  bar.hidden = !usage;
+  if (usage) {
+    bar.max = usage.limit;
+    bar.value = usage.used;
+  }
+  const replicas = document.querySelector('#replicas');
+  replicas.replaceChildren(...(db?.replicas || []).map(({name, lag_bytes: bytes}) => {
+    const lag = bytes == null ? 'Unknown' : bytes < 1024 ? bytes + ' B' :
+      bytes < 1048576 ? (bytes / 1024).toFixed(1) + ' KiB' : (bytes / 1048576).toFixed(1) + ' MiB';
+    return element('span', name + ' ' + lag, bytes == null || bytes >= 16777216 ? 'bad' : '');
+  }));
+  if (!replicas.childElementCount) replicas.append(element('span', 'Unknown', 'bad'));
+}
+function freshness(updated = false) {
   if (!latest) return;
   const age = Math.floor(Date.now() / 1000 - latest.updated_at);
   const el = document.querySelector('#freshness');
   el.textContent = `Cluster checked ${new Date(latest.updated_at * 1000).toLocaleString()} · ${age}s ago${age > 180 ? ' — STALE: collector is not updating' : ''}`;
+  // A stopped collector must not leave the last healthy values on screen.
+  if (updated || (age > 180 && el.classList.contains('muted'))) renderPostgres(age > 180);
   el.className = age > 180 ? 'bad' : 'muted';
 }
 async function refresh() {
@@ -909,7 +946,7 @@ async function refresh() {
     const response = await fetch('/deployment.json', {cache:'no-store'});
     if (!response.ok) throw Error(`HTTP ${response.status}`);
     latest = await response.json();
-    freshness();
+    freshness(true);
     document.querySelector('#disk').textContent = `${latest.disk.available_gib} GiB available / ${(latest.disk.total_bytes / 1073741824).toFixed(1)} GiB · ${latest.disk.free_percent}% free`;
     document.querySelector('#disk-bar').value = 100 - latest.disk.free_percent;
     renderBuilds();

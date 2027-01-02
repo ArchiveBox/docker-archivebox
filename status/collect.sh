@@ -116,11 +116,36 @@ fi
 if [[ -n ${repos_pid:-} ]] && wait "$repos_pid"; then
     repos=$(cat data/repos.json)
 fi
+
+# Follow the writer with the app's own credentials. Count every database
+# sharing its connection limit, excluding the collector's temporary session.
+# A saturated server may reject the probe. Never reuse a previous low reading.
+connections=$(timeout 10 docker exec -i "$container" uv run --offline --no-project python - <<'PY'
+import json, os, psycopg
+
+params = {key: os.environ["ARCHIVEBOX_DATABASE_" + key.upper()] for key in ("host", "port", "user", "password")}
+with psycopg.connect(**params, dbname=os.environ["ARCHIVEBOX_DATABASE_NAME"],
+                     target_session_attrs="read-write", connect_timeout=2, autocommit=True) as db:
+    used, limit = db.execute("SELECT sum(numbackends)::int - 1, current_setting('max_connections')::int FROM pg_stat_database").fetchone()
+    print(json.dumps(dict(used=used, limit=limit, percent=used * 100 // limit)))
+PY
+) || connections=null
+# Patroni exposes replay lag without granting the app access to other sessions.
+# Only reuse names already published on the dashboard. Omit addresses and URLs.
+replicas=$(docker exec archivebox-node-postgres-1 curl -fsS --max-time 5 \
+    --cert /tls/node.crt --key /tls/node.key --cacert /tls/ca.crt https://127.0.0.1:8008/cluster |
+    jq -ce --argjson nodes "$nodes" '[.members[] | select(.role == "replica") |
+      {name: (.name | select(in($nodes)) // "Replica"),
+       lag_bytes: (if .state == "streaming" then .replay_lag else null end)}]') || replicas=null
 jq -n --argjson now "$now" --arg deployed "$deployed" --arg version "$version" --arg image "$image" --arg image_ref "$image_ref" \
+  --argjson connections "$connections" --argjson replicas "$replicas" \
   --arg health "$health" --arg started_at "$started_at" --argjson health_interval "$health_interval" \
   --argjson nodes "$nodes" --argjson total "$total" --argjson available "$available" --argjson branches "$branches" --slurpfile builds <(printf '%s\n' "$builds") \
   --slurpfile repo_ci <(printf '%s\n' "$repos") \
   '{updated_at:$now,host:$ENV.NODE3,nodes:$nodes,deployed:$deployed,version:$version,image:$image,image_ref:$image_ref,health:$health,started_at:$started_at,health_interval:$health_interval,branches:$branches,builds:$builds[0],
+    postgres:{connections:$connections,replicas:$replicas,
+      max_lag_bytes:(if ($replicas|length)>0 and all($replicas[]; .lag_bytes|type=="number")
+                     then [$replicas[].lag_bytes]|max else null end)},
     repos:[($repo_ci[0].repos // [])[] | del(.history, .job_history)],
     disk:{path:"/",total_bytes:$total,available_bytes:$available,
           available_gib:(($available/1073741824*10|floor)/10),free_percent:(($available/$total*1000|floor)/10),

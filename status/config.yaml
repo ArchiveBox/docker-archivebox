@@ -11,7 +11,7 @@ ui:
   dashboard-subheading: "Checked every minute from Node 3. Open a service for latency and uptime history (7d / 30d). History begins October 12, 2026."
   default-sort-by: group
   buttons:
-    - name: "Node 3: deployed commit, branch heads & disk space"
+    - name: "Deployment, PostgreSQL & disk space"
       link: /deployment.html
     - name: GitHub
       link: https://github.com/ArchiveBox/ArchiveBox
@@ -61,12 +61,31 @@ endpoints:
     url: https://archivebox.io/assets/icon.png
     interval: 1m
     conditions: ["[STATUS] == 200"]
+  - name: Connections
+    group: PostgreSQL
+    url: http://nginx:5780/deployment.json
+    interval: 1m
+    ui:
+      hide-url: true
+      hide-hostname: true
+      resolve-successful-conditions: true
+    conditions: ["[STATUS] == 200", "[BODY].postgres.connections.limit > 0", "[BODY].postgres.connections.percent < 80"]
+  - name: Replication lag
+    group: PostgreSQL
+    url: http://nginx:5780/deployment.json
+    interval: 1m
+    ui:
+      hide-url: true
+      hide-hostname: true
+      resolve-successful-conditions: true
+    conditions: ["[STATUS] == 200", "[BODY].postgres.max_lag_bytes != null", "[BODY].postgres.max_lag_bytes < 16777216"]
   - name: Disk free
     group: Node3
     url: http://nginx:5780/deployment.json
     interval: 1m
     ui:
       hide-url: true
+      hide-hostname: true
       resolve-successful-conditions: true
     # Gatus truncates fractional operands. Check raw bytes and the exact free-space ratio.
     conditions: ["[STATUS] == 200", "[BODY].disk.available_bytes > 10737418240", "[BODY].disk.free_percent_above_10 == true"]
