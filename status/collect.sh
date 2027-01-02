@@ -152,6 +152,15 @@ jq -n --argjson now "$now" --arg deployed "$deployed" --arg version "$version" -
           free_percent_above_10:($available*10>$total)}}' > "$public"/deployment.json.tmp
 chmod 644 "$public"/deployment.json.tmp
 mv "$public"/deployment.json.tmp "$public"/deployment.json
+# Gatus records HTTP latency, so retain a day of the actual readings separately.
+# Keep missing samples null so an unreachable database never looks idle.
+touch data/postgres.jsonl
+jq -c --slurpfile history data/postgres.jsonl '.updated_at as $now |
+    ($history[] | select(.updated_at > $now - 86400 and .updated_at < $now)),
+    {updated_at, connections: .postgres.connections, max_lag_bytes: .postgres.max_lag_bytes}' \
+    "$public"/deployment.json > data/postgres.jsonl.tmp
+mv data/postgres.jsonl.tmp data/postgres.jsonl
+node collect-postgres.mjs
 # A missed heartbeat is marked failed by Gatus after three minutes.
 printf 'header = "Authorization: Bearer %s"\n' "$COLLECTOR_TOKEN" |
     curl --config - -fsS --max-time 15 -X POST \

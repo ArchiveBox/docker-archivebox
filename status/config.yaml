@@ -10,6 +10,22 @@ ui:
   dashboard-heading: ArchiveBox service status
   dashboard-subheading: "Checked every minute from Node 3. Open a service for latency and uptime history (7d / 30d). History begins October 12, 2026."
   default-sort-by: group
+  # The HTTP time measures retrieval of deployment.json. Show the collector's
+  # graphs in the PostgreSQL cards, including Recent Checks on detail pages.
+  custom-css: |
+    .endpoint:has([title="PostgreSQL"]) [title$="response time"] { display:none }
+    .endpoint:has([title="PostgreSQL"]) .endpoint-content::before {
+      content:""; display:block; height:160px; margin-bottom:8px;
+      background:var(--plot) center / 100% 100% no-repeat; color-scheme:light;
+    }
+    .dark .endpoint:has([title="PostgreSQL"]) .endpoint-content::before { color-scheme:dark }
+    .endpoint:has([title="Connections"]) { --plot:url(/connections.svg) }
+    .endpoint:has([title="Replication lag"]) { --plot:url(/replication-lag.svg) }
+    /* Keep status, last check, uptime and events on PostgreSQL detail pages. */
+    .space-y-6:has(> .grid + .bg-card .endpoint [title="PostgreSQL"]) {
+      > .grid { grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr)) }
+      > .grid > :is(:nth-child(2),:nth-child(3)), > .space-y-6, button[title$="response time"] { display:none }
+    }
   buttons:
     - name: "Deployment, PostgreSQL & disk space"
       link: /deployment.html

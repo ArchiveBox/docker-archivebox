@@ -19,6 +19,10 @@
 #postgres label{display:flex;justify-content:space-between;gap:8px}
 #postgres progress:not([hidden]){display:block;height:12px;margin-top:4px;accent-color:#27a566}
 #postgres .bad progress{accent-color:#e76d53}
+#postgres details{grid-column:1/-1}
+#postgres summary{cursor:pointer}
+#postgres details div{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:24px;margin-top:12px}
+#postgres img{display:block;width:100%;height:160px;margin-top:4px}
 #replicas{display:flex;gap:4px 20px;flex-wrap:wrap;text-transform:capitalize}
 @media(max-width:740px){#postgres{grid-template-columns:1fr;gap:8px}#postgres small{display:inline;margin-left:8px}}
 @media(max-width:920px){#nodes{grid-template-columns:repeat(2,1fr)}}
@@ -142,6 +146,13 @@ summary.job-count{display:list-item;cursor:pointer}
     <progress id="pg-usage" hidden></progress>
   </div>
   <div>Replication lag<div id="replicas">—</div></div>
+  <details>
+    <summary>24-hour history</summary>
+    <div>
+      <strong>Connections<img loading="lazy" alt="PostgreSQL connections in use" data-src="/connections.svg"></strong>
+      <strong>Replication lag<img loading="lazy" alt="Maximum replay lag across replicas" data-src="/replication-lag.svg"></strong>
+    </div>
+  </details>
 </section>
 <section class="builds" aria-label="Docker build status">
   <div class="build-row" role="group" aria-labelledby="tag-dev"><div><code class="build-tag" id="tag-dev">:dev</code><a class="build-source" hidden></a></div><ol class="build-flow" id="flow-dev"></ol></div>
@@ -931,6 +942,12 @@ function renderPostgres(stale) {
     return element('span', name + ' ' + lag, bytes == null || bytes >= 16777216 ? 'bad' : '');
   }));
   if (!replicas.childElementCount) replicas.append(element('span', 'Unknown', 'bad'));
+  const history = document.querySelector('#postgres details');
+  history.hidden = stale;
+  // Refresh open graphs only when a new sample arrives, even on long-lived tabs.
+  for (const img of history.querySelectorAll('img')) {
+    img.src = img.dataset.src + '?t=' + latest.updated_at;
+  }
 }
 function freshness(updated = false) {
   if (!latest) return;
